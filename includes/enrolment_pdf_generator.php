@@ -11,7 +11,7 @@ function enrolment_generate_pdf($data, $savePath) {
     $pdf->SetAuthor('National College Australia');
     $pdf->SetTitle('Enrolment Form');
     $pdf->SetMargins(12, 12, 12);
-    $pdf->SetAutoPageBreak(true, 18);
+    $pdf->SetAutoPageBreak(false);
     $pdf->SetFont('helvetica', '', 9);
 
     // Light blue-green for section headers (#D4EDDA ≈ RGB 212,237,218)
@@ -24,24 +24,26 @@ function enrolment_generate_pdf($data, $savePath) {
 
     $cb = function($checked) use ($pdf) {
         $x = $pdf->GetX(); $y = $pdf->GetY();
+        $curSize = $pdf->getFontSizePt();
         $pdf->Rect($x, $y, 3.2, 3.2);
         if ($checked) {
             $pdf->SetFont('helvetica', 'B', 10);
             $pdf->SetXY($x, $y - 0.3);
             $pdf->Cell(3.2, 3.5, 'X', 0, 0, 'C');
-            $pdf->SetFont('helvetica', '', 9);
+            $pdf->SetFont('helvetica', '', $curSize);
         }
         $pdf->SetXY($x + 3.8, $y);
     };
 
     $cbOnly = function($checked) use ($pdf) {
         $x = $pdf->GetX(); $y = $pdf->GetY();
+        $curSize = $pdf->getFontSizePt();
         $pdf->Rect($x, $y, 3.2, 3.2);
         if ($checked) {
             $pdf->SetFont('helvetica', 'B', 10);
             $pdf->SetXY($x, $y - 0.3);
             $pdf->Cell(3.2, 3.5, 'X', 0, 0, 'C');
-            $pdf->SetFont('helvetica', '', 9);
+            $pdf->SetFont('helvetica', '', $curSize);
         }
         $pdf->SetXY($x + 3.8, $y);
     };
@@ -57,20 +59,31 @@ function enrolment_generate_pdf($data, $savePath) {
     $drawHeaderLogo = function() use ($pdf) {
         $pdf->SetXY(12, 12);
         $pdf->SetFont('helvetica', 'B', 16);
-        $pdf->Cell(100, 8, 'ENROLMENT FORM', 0, 0, 'L');
-        $lx = 125; $ly = 10;
-        $pdf->SetFillColor(0, 120, 130);
-        $pdf->Rect($lx, $ly, 72, 14, 'F');
-        $pdf->SetTextColor(255, 255, 255);
-        $pdf->SetFont('helvetica', 'B', 14);
-        $pdf->SetXY($lx, $ly + 1);
-        $pdf->Cell(72, 6, 'NCA', 0, 0, 'C');
-        $pdf->SetFont('helvetica', '', 8);
-        $pdf->SetXY($lx, $ly + 7);
-        $pdf->Cell(72, 5, 'NATIONAL COLLEGE AUSTRALIA', 0, 0, 'C');
+        $pdf->Cell(110, 8, 'ENROLMENT FORM', 0, 0, 'L');
+        // Logo: 3:2 ratio (612×408px) — width 30mm, height 20mm, right-aligned
+        $logoW = 30; $logoH = 20;
+        $lx = 210 - 12 - $logoW; $ly = 10;
+        $logoPath = __DIR__ . '/../assets/images/logo-dark-flat.jpg';
+        if (file_exists($logoPath)) {
+            $pdf->Image($logoPath, $lx, $ly, $logoW, $logoH, 'JPG');
+        } else {
+            // Fallback: white background with teal-coloured border and text
+            $pdf->SetFillColor(255, 255, 255);
+            $pdf->SetDrawColor(0, 120, 130);
+            $pdf->Rect($lx, $ly, $logoW, $logoH, 'DF');
+            $pdf->SetTextColor(0, 120, 130);
+            $pdf->SetFont('helvetica', 'B', 14);
+            $pdf->SetXY($lx, $ly + 4);
+            $pdf->Cell($logoW, 6, 'NCA', 0, 0, 'C');
+            $pdf->SetFont('helvetica', '', 8);
+            $pdf->SetXY($lx, $ly + 12);
+            $pdf->Cell($logoW, 5, 'NATIONAL COLLEGE AUSTRALIA', 0, 0, 'C');
+            $pdf->SetDrawColor(0, 0, 0);
+        }
         $pdf->SetTextColor(0, 0, 0);
+        $pdf->SetFillColor(255, 255, 255);
         $pdf->SetFont('helvetica', '', 9);
-        return 24;
+        return $ly + $logoH + 4;
     };
 
     $drawFooter = function($pageNum) use ($pdf) {
@@ -79,9 +92,9 @@ function enrolment_generate_pdf($data, $savePath) {
         $pdf->Line(12, $pdf->GetY(), 198, $pdf->GetY());
         $pdf->Ln(2);
         $pdf->SetFont('helvetica', '', 8);
-        $pdf->Cell(0, 5, 'National College Australia_RTO:91000', 0, 0, 'L');
-        $pdf->Cell(0, 5, 'Enrolment Form_V1.0_August 2025', 0, 0, 'C');
-        $pdf->Cell(0, 5, $pageNum . ' | Page', 0, 1, 'R');
+        $pdf->Cell(90, 5, 'National College Australia_RTO:91000', 0, 0, 'L');
+        $pdf->Cell(60, 5, 'Enrolment Form_V1.0_August 2025', 0, 0, 'C');
+        $pdf->Cell(36, 5, $pageNum . ' | Page', 0, 1, 'R');
     };
 
     // ---------- PAGE 1 ----------
@@ -97,7 +110,7 @@ function enrolment_generate_pdf($data, $savePath) {
     $pdf->SetFont('helvetica', 'B', 8);
     $pdf->MultiCell(0, 3.5, 'Unique Student Identifier (USI) is a 10 Digit Unique identification allocated to each individual user. If you yet do not have a USI, please refer to the USI section of the form for information on how to apply. You must write your name, exactly as written in your personal identity document you choose to use for applying for a USI.', 0, 'L');
     $pdf->SetFont('helvetica', '', 9);
-    $pdf->Cell(38, 5, 'Unique Student Identifier (USI):', 0, 0);
+    $pdf->Cell(60, 5, 'Unique Student Identifier (USI):', 0, 0);
     $pdf->Cell(0, 5, $val('usi_id'), 0, 1);
     $pdf->Cell(38, 5, 'First Name:', 0, 0);
     $pdf->Cell(60, 5, $val('given_name'), 0, 0);
@@ -109,8 +122,8 @@ function enrolment_generate_pdf($data, $savePath) {
     $pdf->SetFont('helvetica', '', 8);
     $pdf->MultiCell(0, 3.5, 'NCA does not recommend enrolling students under 18 years of age. Please contact our admin staff if you have any questions. All information is collected as per Student Identifiers Act 2014 & Privacy Act 1988.', 0, 'L');
     $pdf->SetFont('helvetica', '', 9);
-    $pdf->Cell(38, 5, 'Date of Birth (DD/MM/YYYY):', 0, 0);
-    $pdf->Cell(35, 5, $val('dob'), 0, 0);
+    $pdf->Cell(52, 5, 'Date of Birth:', 0, 0);
+    $pdf->Cell(20, 5, $val('dob'), 0, 0);
     $pdf->Cell(15, 5, 'Gender:', 0, 0);
     $cb((int)$val('gender_check') === 1); $pdf->Cell(15, 5, 'Male', 0, 0);
     $cb((int)$val('gender_check') === 2); $pdf->Cell(15, 5, 'Female', 0, 0);
@@ -163,7 +176,7 @@ function enrolment_generate_pdf($data, $savePath) {
     $pdf->MultiCell(0, 4, 'Do you speak a language other than English?', 0, 'L');
     $cb((int)$val('lan_spoken') === 2); $pdf->Cell(12, 5, 'No', 0, 0);
     $cb((int)$val('lan_spoken') === 1); $pdf->Cell(12, 5, 'Yes', 0, 0);
-    $pdf->Cell(35, 5, 'Language Spoken (at Home):', 0, 0);
+    $pdf->Cell(48, 5, 'Language Spoken (at Home):', 0, 0);
     $pdf->Cell(0, 5, $val('lan_spoken_other'), 0, 1);
     $pdf->MultiCell(0, 4, 'Are you Aboriginal and/or Torres Strait Islander? (please tick relevant)', 0, 'L');
     $cb((int)$val('origin') === 1); $pdf->Cell(12, 5, 'No', 0, 0);
@@ -181,8 +194,17 @@ function enrolment_generate_pdf($data, $savePath) {
     $disLabels = array('Hearing/Deaf', 'Physical', 'Intellect', 'Medical Condition', 'Mental Illness', 'Acquired brain impairment', 'Learning', 'Vision', 'Other');
     $pdf->Cell(2, 5, '', 0, 0);
     foreach ($disLabels as $i => $l) {
+        if ($i === 4) {
+            $pdf->Ln(5);
+            $pdf->Cell(2, 5, '', 0, 0);
+        }
         $cb(in_array((string)$i, $dt));
-        $pdf->Cell(28, 5, $l, 0, 0);
+        if ($i === 5)      $cw = 50; // Acquired brain impairment
+        elseif ($i === 4)  $cw = 32; // Mental Illness
+        elseif ($i === 6)  $cw = 35; // Learning
+        elseif ($i >= 7)   $cw = 30; // Vision, Other
+        else               $cw = 28; // row 1: Hearing/Deaf, Physical, Intellect, Medical Condition
+        $pdf->Cell($cw, 5, $l, 0, 0);
     }
     $pdf->Ln(5);
     $pdf->Cell(2, 5, '', 0, 0);
@@ -193,8 +215,11 @@ function enrolment_generate_pdf($data, $savePath) {
     $hs = (int)$val('highest_school');
     $hsLabels = array(1=>'Year 12 or equivalent', 2=>'Year 11 or equivalent', 3=>'Year 10 or equivalent', 4=>'Year 9 or equivalent', 5=>'Year 8 or below', 6=>'Never attended school');
     foreach ($hsLabels as $i => $l) {
+        if ($i === 4) {
+            $pdf->Ln(5);
+        }
         $cb($hs === $i);
-        $pdf->Cell(32, 5, $l, 0, 0);
+        $pdf->Cell(38, 5, $l, 0, 0);
     }
     $pdf->Ln(5);
     $pdf->MultiCell(0, 4, 'Are you still enrolled in secondary or senior secondary education?', 0, 'L');
@@ -221,29 +246,28 @@ function enrolment_generate_pdf($data, $savePath) {
     $pdf->SetXY(12, $startY);
 
     $sectionBar('Have you successfully completed any of the following qualifications? (Tick most relevant)');
-    $qCol1 = array('qual_cert1'=>'Certificate I', 'qual_cert2'=>'Certificate II', 'qual_cert3'=>'Certificate III (Trade Cert)');
-    $qCol2 = array('qual_cert4'=>'Certificate IV (or advanced certificate/technician)', 'qual_diploma'=>'Diploma (or associate diploma)', 'qual_adv_diploma'=>'Advanced Diploma/Associate Degree');
-    $qCol3 = array('qual_bachelor'=>"Bachelor's degree or Higher", 'qual_other'=>'Other education (not listed above)', 'qual_none'=>'None');
-    $qw = 58;
+    $qualPairs = array(
+        array(array('qual_cert1','Certificate I'),              array('qual_cert4','Certificate IV (or advanced certificate/technician)')),
+        array(array('qual_cert2','Certificate II'),             array('qual_diploma','Diploma (or associate diploma)')),
+        array(array('qual_cert3','Certificate III (Trade Cert)'),array('qual_adv_diploma','Advanced Diploma/Associate Degree')),
+        array(array('qual_bachelor',"Bachelor's Degree or Higher"), array('qual_other','Other education (incl. overseas qualifications)')),
+        array(array('qual_none','None'),                        null),
+    );
+    $qw2 = 93;
     $qStartY = $pdf->GetY();
-    $qK1 = array_keys($qCol1); $qK2 = array_keys($qCol2); $qK3 = array_keys($qCol3);
-    for ($row = 0; $row < 3; $row++) {
-        $y = $qStartY + $row * 5.5;
+    foreach ($qualPairs as $ri => $pair) {
+        $y = $qStartY + $ri * 5.5;
         $pdf->SetXY(12, $y);
-        $k1 = $qK1[$row]; $l1 = $qCol1[$k1];
-        $cbOnly((int)$val($k1) === 1);
-        $pdf->Cell($qw - 4, 5, $l1, 0, 0);
-        $pdf->SetXY(12 + $qw, $y);
-        $k2 = $qK2[$row]; $l2 = $qCol2[$k2];
-        $cbOnly((int)$val($k2) === 1);
-        $pdf->Cell($qw - 4, 5, $l2, 0, 0);
-        $pdf->SetXY(12 + $qw * 2, $y);
-        $k3 = $qK3[$row]; $l3 = $qCol3[$k3];
-        $cbOnly((int)$val($k3) === 1);
-        $pdf->Cell($qw - 4, 5, $l3, 0, 0);
+        $cbOnly((int)$val($pair[0][0]) === 1);
+        $pdf->Cell($qw2 - 4, 5, $pair[0][1], 0, 0);
+        if ($pair[1] !== null) {
+            $pdf->SetXY(12 + $qw2, $y);
+            $cbOnly((int)$val($pair[1][0]) === 1);
+            $pdf->Cell($qw2 - 4, 5, $pair[1][1], 0, 0);
+        }
     }
-    $pdf->SetXY(12, $qStartY + 16.5);
-    $pdf->Ln(18);
+    $pdf->SetXY(12, $qStartY + count($qualPairs) * 5.5);
+    $pdf->Ln(3);
     $pdf->Cell(0, 4, 'Attained:', 0, 1);
     $qa = $val('qualification_attained');
     $cb($qa === 'Australia'); $pdf->Cell(45, 5, 'Attained in Australia', 0, 0);
@@ -254,22 +278,24 @@ function enrolment_generate_pdf($data, $savePath) {
     $sectionBar('Employment Details (If your employment is not related to this course of study, tick most relevant):');
     $pdf->Cell(0, 4, 'Employment Status:', 0, 1);
     $emp = (int)$val('emp_status');
-    $empLabels = array(1=>'Full-time employee', 2=>'Part-time employee', 3=>'Self-employed - not employing others', 4=>'Self-employed - employing others', 5=>'Employed - unpaid worker in a family business', 6=>'Unemployed - seeking full-time work', 7=>'Unemployed - seeking part-time work', 8=>'Unemployed - not seeking employment');
-    $ew = 58;
+    $empPairs = array(
+        array(array(1,'Full-time employee'),                    array(2,'Part-time employee')),
+        array(array(3,'Self-employed - not employing others'),  array(4,'Self-employed - employing others')),
+        array(array(5,'Employed - unpaid worker in a family business'), array(6,'Unemployed - seeking full-time work')),
+        array(array(7,'Unemployed - seeking part-time work'),   array(8,'Unemployed - not seeking employment')),
+    );
+    $ew2 = 93;
     $empStartY = $pdf->GetY();
-    $empKeys = array_keys($empLabels);
-    for ($row = 0; $row < 3; $row++) {
-        for ($col = 0; $col < 3; $col++) {
-            $idx = $row * 3 + $col;
-            if ($idx >= count($empLabels)) break;
-            $v = $empKeys[$idx];
-            $l = $empLabels[$v];
-            $pdf->SetXY(12 + $col * $ew, $empStartY + $row * 5.5);
-            $cb($emp === $v);
-            $pdf->Cell($ew - 5, 5, $l, 0, 0);
-        }
+    foreach ($empPairs as $ri => $pair) {
+        $y = $empStartY + $ri * 5.5;
+        $pdf->SetXY(12, $y);
+        $cb($emp === $pair[0][0]);
+        $pdf->Cell($ew2 - 5, 5, $pair[0][1], 0, 0);
+        $pdf->SetXY(12 + $ew2, $y);
+        $cb($emp === $pair[1][0]);
+        $pdf->Cell($ew2 - 5, 5, $pair[1][1], 0, 0);
     }
-    $pdf->SetXY(12, $empStartY + 17);
+    $pdf->SetXY(12, $empStartY + count($empPairs) * 5.5);
     $pdf->Ln(5);
     $pdf->Cell(50, 5, 'Industry of Work (Refer ANZSCO codes online):', 0, 0);
     $pdf->Cell(0, 5, $val('industry_of_work'), 0, 1);
@@ -277,23 +303,29 @@ function enrolment_generate_pdf($data, $savePath) {
 
     $sectionBar('Reason for Enrolling in this Course of Study:');
     $pdf->MultiCell(0, 4, 'Of the following categories, which BEST describes your main reason for undertaking this course?', 0, 'L');
-    $studyLabels = array(1=>'To get a job', 2=>'To get a better job or promotion', 3=>'It was a requirement for my job', 4=>'I wanted extra skills for my job', 5=>'To start my own business', 6=>'To get into another course of study', 7=>'To try for a different career', 8=>'To develop my existing business', 9=>'For personal interest or self-development', 10=>'To get skills for community/voluntary work', 11=>'Other reasons');
+    $studyPairs = array(
+        array(array(1,'To get a job'),                          array(2,'To get a better job or promotion')),
+        array(array(3,'It was a requirement for my job'),       array(4,'I wanted extra skills for my job')),
+        array(array(5,'To start my own business'),              array(6,'To get into another course of study')),
+        array(array(7,'To try for a different career'),         array(8,'To develop my existing business')),
+        array(array(9,'For personal interest or self-development'), array(10,'To get skills for community/voluntary work')),
+        array(array(11,'Other reasons'),                        null),
+    );
     $sr = (int)$val('study_reason');
-    $sw = 58;
+    $sw2 = 93;
     $studyStartY = $pdf->GetY();
-    $studyKeys = array_keys($studyLabels);
-    for ($row = 0; $row < 4; $row++) {
-        for ($col = 0; $col < 3; $col++) {
-            $idx = $row * 3 + $col;
-            if ($idx >= count($studyLabels)) break;
-            $v = $studyKeys[$idx];
-            $l = $studyLabels[$v];
-            $pdf->SetXY(12 + $col * $sw, $studyStartY + $row * 5.5);
-            $cb($sr === $v);
-            $pdf->Cell($sw - 5, 5, $l, 0, 0);
+    foreach ($studyPairs as $ri => $pair) {
+        $y = $studyStartY + $ri * 5.5;
+        $pdf->SetXY(12, $y);
+        $cb($sr === $pair[0][0]);
+        $pdf->Cell($sw2 - 5, 5, $pair[0][1], 0, 0);
+        if ($pair[1] !== null) {
+            $pdf->SetXY(12 + $sw2, $y);
+            $cb($sr === $pair[1][0]);
+            $pdf->Cell($sw2 - 5, 5, $pair[1][1], 0, 0);
         }
     }
-    $pdf->SetXY(12, $studyStartY + 22);
+    $pdf->SetXY(12, $studyStartY + count($studyPairs) * 5.5);
     $pdf->Ln(5);
     $pdf->Cell(0, 5, 'Other reasons: ' . $val('study_reason_other'), 0, 1);
     $pdf->Ln(1);

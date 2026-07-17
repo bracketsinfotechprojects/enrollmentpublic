@@ -70,6 +70,21 @@ if($submission_id > 0){
     exit;
 }
 
+// Fetch manual pass info from assessment_assignments
+$manual_pass_reason = '';
+$passing_status_val = '';
+$aa_res = mysqli_query($connection,
+    "SELECT passing_status, manual_pass_reason
+     FROM assessment_assignments
+     WHERE assessment_id = {$submission['assessment_id']}
+       AND student_enrol_id = {$submission['student_enrol_id']}
+     ORDER BY id DESC LIMIT 1"
+);
+if ($aa_res && $aa_row = mysqli_fetch_assoc($aa_res)) {
+    $passing_status_val = $aa_row['passing_status'] ?? '';
+    $manual_pass_reason = $aa_row['manual_pass_reason'] ?? '';
+}
+
 // Fetch all answers for this assessment and student
 $answers = array();
 $ans_query = "SELECT
@@ -303,10 +318,40 @@ function getOptionLabel($num) {
                             </div>
                         </div>
 
+                        <!-- Manual Pass Notice -->
+                        <?php if ($passing_status_val === 'manual_pass'): ?>
+                        <div class="row mb-3">
+                            <div class="col-lg-8 offset-lg-2">
+                                <div class="alert mb-0 d-flex align-items-start gap-3"
+                                     style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;">
+                                    <div class="flex-shrink-0 mt-1">
+                                        <span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#dcfce7;">
+                                            <i class="ti ti-award" style="font-size:1.2rem;color:#16a34a;"></i>
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <p class="fw-semibold mb-1" style="color:#15803d;">Manually Passed</p>
+                                        <?php if (!empty($manual_pass_reason)): ?>
+                                        <p class="mb-0 text-muted" style="font-size:.9rem;">
+                                            <span class="fw-semibold text-secondary">Reason: </span>
+                                            <?php echo nl2br(htmlspecialchars($manual_pass_reason)); ?>
+                                        </p>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endif; ?>
+
                         <!-- Answers Detail -->
                         <div class="row">
                             <div class="col-12">
-                                <h5 class="mb-3"><i class="ti ti-list-checks me-2"></i>Answer Review</h5>
+                                <div class="d-flex align-items-center justify-content-between mb-3">
+                                    <h5 class="mb-0"><i class="ti ti-list-checks me-2"></i>Answer Review</h5>
+                                    <a href="download_result_pdf.php?submission_id=<?php echo $submission_id; ?>" target="_blank" class="btn btn-sm btn-outline-danger">
+                                        <i class="ti ti-file-type-pdf me-1"></i> Download PDF
+                                    </a>
+                                </div>
                                 
                                 <?php 
                                 $qNum = 1;

@@ -34,10 +34,11 @@ function send_mail($to, $subject, $body, array $context = array()) {
 
     $conn = (isset($connection) && $connection instanceof mysqli) ? $connection : null;
 
-    $transport = Transport::fromDsn('smtp://noreply%40nationalcollege.edu.au:Noreply%402026mail@smtp.hostinger.com:465?encryption=ssl');
+    // $transport = Transport::fromDsn('smtp://noreply%40nationalcollege.edu.au:Noreply%402026mail@smtp.hostinger.com:465?encryption=ssl');
+    $transport = Transport::fromDsn('smtp://api%40yocrazy.in:ApAp5%25Xu7%3DNjcr%5E~@mail.yocrazy.in:465?encryption=ssl');
     $mailer = new Mailer($transport);
     $email = (new Email())
-        ->from('National College of Australia <noreply@nationalcollege.edu.au>')
+        ->from('National College of Australia <api@yocrazy.in>')
         ->to($to)
         ->subject($subject)
         ->html($body);
@@ -73,10 +74,11 @@ function send_mail_with_attachment(string $to, string $subject, string $body, st
 
     $conn = (isset($connection) && $connection instanceof mysqli) ? $connection : null;
 
-    $transport = Transport::fromDsn('smtp://noreply%40nationalcollege.edu.au:Noreply%402026mail@smtp.hostinger.com:465?encryption=ssl');
+    // $transport = Transport::fromDsn('smtp://noreply%40nationalcollege.edu.au:Noreply%402026mail@smtp.hostinger.com:465?encryption=ssl');
+    $transport = Transport::fromDsn('smtp://api%40yocrazy.in:ApAp5%25Xu7%3DNjcr%5E~@mail.yocrazy.in:465?encryption=ssl');
     $mailer    = new Mailer($transport);
     $email     = (new Email())
-        ->from('National College of Australia <noreply@nationalcollege.edu.au>')
+        ->from('National College of Australia <api@yocrazy.in>')
         ->to($to)
         ->subject($subject)
         ->html($body)

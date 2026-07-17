@@ -42,6 +42,12 @@ if ($date_single !== '' && $date_from === '' && $date_to === '') {
 
 $has_filters = ($search !== '' || $filter_status !== '' || $date_from !== '' || $date_to !== '' || $date_single !== '');
 
+// Auto-add manual_pass_reason column if missing
+$col_check = mysqli_query($connection, "SHOW COLUMNS FROM assessment_assignments LIKE 'manual_pass_reason'");
+if ($col_check && mysqli_num_rows($col_check) === 0) {
+    mysqli_query($connection, "ALTER TABLE assessment_assignments ADD COLUMN manual_pass_reason TEXT DEFAULT NULL");
+}
+
 $result = mysqli_query($connection, "SELECT * FROM enrolment_form_new $where ORDER BY created_at DESC");
 $rows   = [];
 if ($result) {
@@ -206,6 +212,18 @@ if ($result) {
                                                     while ($c = mysqli_fetch_assoc($cr)) $names[] = $c['course_sname'];
                                                     $course_label = implode(', ', $names);
                                                 }
+
+                                                $is_manual_pass   = false;
+                                                $manual_pass_reason = '';
+                                                if (!empty($r['student_user_id'])) {
+                                                    $sid = intval($r['student_user_id']);
+                                                    $mp  = mysqli_query($connection, "SELECT manual_pass_reason FROM assessment_assignments WHERE student_enrol_id = $sid AND passing_status = 'manual_pass' LIMIT 1");
+                                                    if ($mp && mysqli_num_rows($mp) > 0) {
+                                                        $is_manual_pass     = true;
+                                                        $mp_row             = mysqli_fetch_assoc($mp);
+                                                        $manual_pass_reason = $mp_row['manual_pass_reason'] ?? '';
+                                                    }
+                                                }
                                             ?>
                                             <tr>
                                                 <td><?php echo $i + 1; ?></td>
@@ -242,6 +260,13 @@ if ($result) {
                                                 </td>
                                                 <td><small><?php echo date('d/m/Y', strtotime($r['created_at'])); ?></small></td>
                                                 <td class="text-center">
+                                                    <?php if ($is_manual_pass): ?>
+                                                    <button type="button" class="btn btn-sm btn-success mb-1 btn-manual-pass"
+                                                        data-reason="<?php echo htmlspecialchars($manual_pass_reason ?: 'No reason provided.'); ?>"
+                                                        data-student="<?php echo htmlspecialchars(trim($r['given_name'] . ' ' . $r['surname'])); ?>">
+                                                        <i class="ti ti-rosette-discount-check me-1"></i> Manual Pass
+                                                    </button>
+                                                    <?php endif; ?>
                                                     <a href="enrolment_view.php?id=<?php echo $r['id']; ?>"
                                                        class="btn btn-sm btn-outline-primary" title="View">
                                                         <i class="ti ti-eye"></i>
@@ -276,6 +301,35 @@ if ($result) {
 </div>
 
 <div class="rightbar-overlay"></div>
+
+<!-- Manual Pass Reason Modal -->
+<div class="modal fade" id="manualPassModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="ti ti-rosette-discount-check me-2"></i> Manual Pass</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-1 text-muted small">Student</p>
+                <p class="fw-semibold mb-3" id="mp-student-name"></p>
+                <p class="mb-1 text-muted small">Reason for Manual Pass</p>
+                <div id="mp-reason" class="p-3 bg-light rounded" style="white-space:pre-wrap;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?php include('includes/footer_includes.php'); ?>
+<script>
+$(document).on('click', '.btn-manual-pass', function(){
+    $('#mp-student-name').text($(this).data('student') || '—');
+    $('#mp-reason').text($(this).data('reason') || 'No reason provided.');
+    new bootstrap.Modal(document.getElementById('manualPassModal')).show();
+});
+</script>
 </body>
 </html>

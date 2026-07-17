@@ -30,7 +30,7 @@ $students = mysqli_query($connection, "SELECT DISTINCT cd.st_enquiry_id,
     LEFT JOIN student_enquiry e ON e.st_enquiry_id = cd.st_enquiry_id
     WHERE cd.counsil_enquiry_status = 0
       AND e.st_enquiry_status != 1
-    ORDER BY e.st_name, e.st_surname");
+    ORDER BY cd.st_enquiry_id DESC");
 $assigned_res = mysqli_query($connection, "SELECT student_enrol_id FROM assessment_assignments WHERE assessment_id = $assessment_id");
 $assigned_ids = array();
 if($assigned_res){
@@ -136,9 +136,8 @@ if($assigned_res){
                                                             <?php $checkboxValue = $student['st_enrol_id'] > 0 ? $student['st_enrol_id'] : 'enquiry:' . $student['st_enquiry_id']; ?>
                                                             <tr class="student-row" data-id="<?php echo $student['st_enrol_id'] > 0 ? $student['st_enrol_id'] : htmlspecialchars($student['st_enquiry_id']); ?>">
                                                                 <td>
-                                                                    <input type="checkbox" class="student-checkbox student-select" 
-                                                                           value="<?php echo htmlspecialchars($checkboxValue); ?>"
-                                                                           <?php echo in_array($student['st_enrol_id'], $assigned_ids) ? 'checked' : ''; ?> >
+                                                                    <input type="checkbox" class="student-checkbox student-select"
+                                                                           value="<?php echo htmlspecialchars($checkboxValue); ?>">
                                                                 </td>
                                                                 <!-- <td><?//php echo htmlspecialchars($student['st_enquiry_id']); ?></td> -->
                                                                 <td><?php echo htmlspecialchars($student['st_unique_id']); ?></td>

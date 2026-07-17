@@ -35,12 +35,20 @@ $asset_base = 'crm/html/template/assets';
                                         <p class="mb-0">Create your account. Use the same email as your enquiry.</p>
                                     </div>
                                     <div class="mb-3">
-                                        <label class="form-label">Full Name</label>
+                                        <label class="form-label">First Name</label>
                                         <div class="input-group input-group-flat">
-                                            <input type="text" class="form-control" id="full_name" name="full_name" placeholder="Full Name" required>
+                                            <input type="text" class="form-control" id="full_name" name="full_name" placeholder="First Name" required>
                                             <span class="input-group-text"><i class="ti ti-user"></i></span>
                                         </div>
                                         <div class="invalid-feedback d-block" id="name_err" style="display:none !important;">Please enter your name.</div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">Surname</label>
+                                        <div class="input-group input-group-flat">
+                                            <input type="text" class="form-control" id="surname" name="surname" placeholder="Surname" required>
+                                            <span class="input-group-text"><i class="ti ti-user"></i></span>
+                                        </div>
+                                        <div class="invalid-feedback d-block" id="surname_err" style="display:none !important;">Please enter your surname.</div>
                                     </div>
                                     <div class="mb-3">
                                         <label class="form-label">Email Address</label>
@@ -100,13 +108,15 @@ $asset_base = 'crm/html/template/assets';
         e.preventDefault();
         var email = document.getElementById('email').value.trim();
         var full_name = document.getElementById('full_name').value.trim();
+        var surname = document.getElementById('surname').value.trim();
         var password = document.getElementById('password').value;
         var password2 = document.getElementById('password2').value;
         var enquiry_id = document.getElementById('enquiry_id').value.trim();
         var errEl = document.getElementById('form_error');
         errEl.style.display = 'none';
-        ['name_err','email_err','pass_err','pass2_err'].forEach(function(id){ document.getElementById(id).style.setProperty('display','none','important'); });
+        ['name_err','surname_err','email_err','pass_err','pass2_err'].forEach(function(id){ document.getElementById(id).style.setProperty('display','none','important'); });
         if(!full_name){ document.getElementById('name_err').style.setProperty('display','block','important'); return; }
+        if(!surname){ document.getElementById('surname_err').style.setProperty('display','block','important'); return; }
         if(!email){ document.getElementById('email_err').style.setProperty('display','block','important'); return; }
         if(password.length < 6){ document.getElementById('pass_err').style.setProperty('display','block','important'); return; }
         if(password !== password2){ document.getElementById('pass2_err').style.setProperty('display','block','important'); return; }
@@ -114,6 +124,7 @@ $asset_base = 'crm/html/template/assets';
         fd.append('formName', 'student_register');
         fd.append('email', email);
         fd.append('full_name', full_name);
+        fd.append('surname', surname);
         fd.append('password', password);
         fd.append('enquiry_id', enquiry_id);
         fetch('includes/datacontrol', { method: 'POST', body: fd })

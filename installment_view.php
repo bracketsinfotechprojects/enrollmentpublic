@@ -349,12 +349,15 @@ unset($_SESSION['stripe_flash']);
                                                 File stored in system
                                                 <?php endif; ?>
                                             </div>
-                                            <?php if (!empty($inst['payment_method'])): ?>
+                                            <?php if (!empty($inst['payment_date'])): ?>
                                             <div class="text-muted mt-1" style="font-size:.74rem;">
-                                                Paid via <strong><?php echo htmlspecialchars(ucfirst(str_replace('_', ' ', $inst['payment_method']))); ?></strong>
-                                                <?php if (!empty($inst['payment_date'])): ?>
-                                                on <?php echo date('d M Y', strtotime($inst['payment_date'])); ?>
-                                                <?php endif; ?>
+                                                Payment Date: <strong><?php echo date('d M Y', strtotime($inst['payment_date'])); ?></strong>
+                                            </div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($inst['additional_note'])): ?>
+                                            <div class="mt-2 p-2 rounded" style="background:#f8f9fa;border-left:3px solid #6c757d;font-size:.82rem;color:#495057;">
+                                                <span class="fw-semibold text-secondary">Note:</span>
+                                                <?php echo nl2br(htmlspecialchars($inst['additional_note'])); ?>
                                             </div>
                                             <?php endif; ?>
                                         </div>

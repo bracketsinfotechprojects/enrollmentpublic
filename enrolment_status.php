@@ -66,6 +66,29 @@ if ($enrolment && !empty($enrolment['courses'])) {
 $status        = $enrolment['status'] ?? '';
 $upd_status    = $enrolment['updated_status'] ?? '';
 $is_complete   = $status === 'complete';
+
+// Auto-add manual_pass_reason column if missing
+$col_check = mysqli_query($connection, "SHOW COLUMNS FROM assessment_assignments LIKE 'manual_pass_reason'");
+if ($col_check && mysqli_num_rows($col_check) === 0) {
+    mysqli_query($connection, "ALTER TABLE assessment_assignments ADD COLUMN manual_pass_reason TEXT DEFAULT NULL");
+}
+
+// Check for manual pass
+$manual_pass_reason = null;
+if ($student_user_id) {
+    $mp = mysqli_query($connection,
+        "SELECT passing_status, manual_pass_reason
+         FROM assessment_assignments
+         WHERE student_enrol_id = $student_user_id AND passing_status = 'manual_pass'
+         LIMIT 1"
+    );
+    if ($mp && mysqli_num_rows($mp) > 0) {
+        $mp_row = mysqli_fetch_assoc($mp);
+        $manual_pass_reason = $mp_row['manual_pass_reason'] ?? '';
+        
+    }
+   
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -123,9 +146,12 @@ $is_complete   = $status === 'complete';
                             <i class="ti ti-forms me-1"></i>Go to Enrolment Form
                         </a>
                     </div>
+                   
                 </div>
 
                 <?php else: ?>
+
+               
 
                 <!-- Status banner -->
                 <div class="row mb-4">
@@ -158,6 +184,8 @@ $is_complete   = $status === 'complete';
                         <?php endif; ?>
                     </div>
                 </div>
+
+                
 
                 <div class="row g-4">
 
@@ -224,7 +252,6 @@ $is_complete   = $status === 'complete';
                             <?php endif; ?>
                         </div>
                     </div>
-
                     <!-- Progress / Status steps -->
                     <div class="col-lg-7">
                         <div class="card h-100">
@@ -319,6 +346,26 @@ $is_complete   = $status === 'complete';
                     </div>
 
                 </div><!-- /row -->
+
+                <?php endif; ?>
+                 <?php 
+              
+                if ($manual_pass_reason !== null): ?>
+                   
+                <div class="row mb-4">
+                    <div class="col-12">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-header d-flex align-items-center gap-2" style="background:#d1fae5; border-bottom:1px solid #a7f3d0;">
+                                <i class="ti ti-rosette-discount-check text-success fs-4"></i>
+                                <h6 class="mb-0 fw-bold text-success">Manual Pass</h6>
+                            </div>
+                            <div class="card-body">
+                                <p class="text-muted small fw-semibold text-uppercase mb-1" style="letter-spacing:.4px;">Reason</p>
+                                <p class="mb-0" style="white-space:pre-wrap;"><?php echo htmlspecialchars($manual_pass_reason ?: 'No reason provided.'); ?></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <?php endif; ?>
 
             </div>

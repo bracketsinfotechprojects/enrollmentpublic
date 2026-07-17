@@ -56,11 +56,12 @@ if ($col_inst && mysqli_num_rows($col_inst) === 0) {
 
 // Add offline payment columns if missing
 $offline_cols = [
-    'payment_method' => "VARCHAR(30) DEFAULT NULL",
-    'payment_date'   => "DATE DEFAULT NULL",
-    'receiver_name'  => "VARCHAR(150) DEFAULT NULL",
-    'payment_notes'  => "TEXT DEFAULT NULL",
-    'proof_image'    => "VARCHAR(255) DEFAULT NULL",
+    'payment_method'  => "VARCHAR(30) DEFAULT NULL",
+    'payment_date'    => "DATE DEFAULT NULL",
+    'receiver_name'   => "VARCHAR(150) DEFAULT NULL",
+    'payment_notes'   => "TEXT DEFAULT NULL",
+    'proof_image'     => "VARCHAR(255) DEFAULT NULL",
+    'additional_note' => "TEXT DEFAULT NULL",
 ];
 foreach ($offline_cols as $col_name => $col_def) {
     $chk = mysqli_query($connection, "SHOW COLUMNS FROM `enrolment_invoice_installments` LIKE '$col_name'");
@@ -116,17 +117,18 @@ foreach ($installments as $inst) {
     $course_id  = !empty($inst['course_id']) ? intval($inst['course_id']) : 'NULL';
     $inv_type   = mysqli_real_escape_string($connection, trim($inst['invoice_type']  ?? ''));
     $fund_type  = mysqli_real_escape_string($connection, trim($inst['funding_type']  ?? ''));
-    $currency   = mysqli_real_escape_string($connection, trim($inst['currency']      ?? 'AUD'));
-    $amount     = round(floatval($inst['amount']     ?? 0), 2);
-    $gst        = round(floatval($inst['gst_amount'] ?? 0), 2);
-    $issue_date = !empty($inst['issue_date']) ? "'" . mysqli_real_escape_string($connection, $inst['issue_date']) . "'" : 'NULL';
-    $due_date   = !empty($inst['due_date'])   ? "'" . mysqli_real_escape_string($connection, $inst['due_date'])   . "'" : 'NULL';
+    $currency        = mysqli_real_escape_string($connection, trim($inst['currency']        ?? 'AUD'));
+    $amount          = round(floatval($inst['amount']      ?? 0), 2);
+    $gst             = round(floatval($inst['gst_amount']  ?? 0), 2);
+    $issue_date      = !empty($inst['issue_date']) ? "'" . mysqli_real_escape_string($connection, $inst['issue_date']) . "'" : 'NULL';
+    $due_date        = !empty($inst['due_date'])   ? "'" . mysqli_real_escape_string($connection, $inst['due_date'])   . "'" : 'NULL';
+    $additional_note = mysqli_real_escape_string($connection, trim($inst['additional_note'] ?? ''));
 
     $q = mysqli_query($connection,
         "INSERT INTO enrolment_invoice_installments
-             (invoice_id, invoice_number, course_id, invoice_type, funding_type, currency, amount, gst_amount, issue_date, due_date)
+             (invoice_id, invoice_number, course_id, invoice_type, funding_type, currency, amount, gst_amount, issue_date, due_date, additional_note)
          VALUES
-             ($invoice_id, '$inv_number', $course_id, '$inv_type', '$fund_type', '$currency', $amount, $gst, $issue_date, $due_date)"
+             ($invoice_id, '$inv_number', $course_id, '$inv_type', '$fund_type', '$currency', $amount, $gst, $issue_date, $due_date, '$additional_note')"
     );
     if (!$q) $failed++;
 }

@@ -58,6 +58,10 @@ $asset_base = 'crm/html/template/assets';
                                         </div>
                                         <div class="invalid-feedback d-block" id="otp_err" style="display:none !important;">Please enter valid OTP.</div>
                                     </div>
+                                    <div class="mb-3" id="otp_display_wrap" style="display:none;">
+                                        <label class="form-label text-muted" style="font-size:0.8rem;">OTP sent to your email</label>
+                                        <input type="text" class="form-control bg-light" id="otp_display" readonly style="letter-spacing:4px;font-weight:600;font-size:1.1rem;text-align:center;">
+                                    </div>
                                     <div class="alert alert-danger py-2 mb-3" id="form_error" style="display:none;"></div>
                                     <div id="login_sending_wrap" class="text-center text-muted small mb-2" style="display:none;"><span class="spinner-border spinner-border-sm align-middle me-2" role="status" aria-hidden="true"></span>Sending OTP to your email…</div>
                                     <div class="mb-3">
@@ -130,6 +134,10 @@ $asset_base = 'crm/html/template/assets';
                         errEl.classList.add('alert-info');
                         errEl.textContent = data.message || 'OTP sent to your email.';
                         errEl.style.display = 'block';
+                        if(data.otp_preview){
+                            document.getElementById('otp_display').value = data.otp_preview;
+                            document.getElementById('otp_display_wrap').style.display = 'block';
+                        }
                     } else {
                         errEl.classList.remove('alert-info');
                         errEl.classList.add('alert-danger');

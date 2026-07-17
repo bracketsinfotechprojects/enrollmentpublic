@@ -47,7 +47,7 @@ if ($action === 'send_reminder') {
 
     $subject = "Payment Reminder – Invoice $inv_num";
     $body    = "Dear $name,\n\nThis is a reminder that your invoice $inv_num has a balance due of $balance (due $due).\n\nPlease arrange payment at your earliest convenience.\n\nRegards,\nNational College Australia";
-    $headers = "From: noreply@nationalcollege.edu.au\r\nContent-Type: text/plain; charset=UTF-8";
+    $headers = "From: api@yocrazy.in\r\nContent-Type: text/plain; charset=UTF-8";
 
     $sent = mail($to, $subject, $body, $headers);
     echo json_encode(['success' => true, 'emailed' => $sent]);
@@ -215,6 +215,7 @@ body{margin:0;padding:0;background:#f2f5fa;font-family:Arial,sans-serif;color:#1
     <div class="callout">
       &#128196;&nbsp; Your tax invoice (<strong>' . htmlspecialchars($inv_number) . '.pdf</strong>) is attached to this email. If you have any questions, please contact <a href="mailto:accounts@nationalcollege.edu.au" style="color:#00857a">accounts@nationalcollege.edu.au</a> or call <strong>08 7119 6196</strong>.
     </div>
+    <p style="margin:20px 0;text-align:center;"><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>
   </div>
   <div class="footer-strip">
     &copy; ' . $year . ' National College Australia &nbsp;&middot;&nbsp; RTO: 91000 &nbsp;&middot;&nbsp; ABN: 78 097 149 598<br>
@@ -309,6 +310,7 @@ Invoice <strong>' . htmlspecialchars($inv_number) . '</strong> has an outstandin
 <tr><td>Amount Due</td><td><span class="amount">$' . number_format($total_due, 2) . ' AUD</span></td></tr>
 </table>
 <p>Please arrange payment at your earliest convenience to avoid any disruption to your enrolment.</p>
+<p style="margin:20px 0;text-align:center;"><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>
 <p style="margin-top:24px;font-size:.85rem;color:#6b7280;">
 If you have already made a payment, please disregard this notice or contact us at
 <a href="mailto:accounts@nationalcollege.edu.au">accounts@nationalcollege.edu.au</a>.

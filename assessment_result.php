@@ -390,43 +390,49 @@ function getPercentageClass($perc){
                                                                class="btn btn-sm btn-outline-primary" title="View Details">
                                                                 <i class="ti ti-eye"></i>
                                                             </a>
-                                                            <?php if(intval($sub['obtained_marks']) >= intval($sub['passing_marks']) ): ?>
+                                                            <?php
+                                                                $passStatus  = $sub['passing_status'] ?? '';
+                                                                $obtained    = intval($sub['obtained_marks']);
+                                                                $passing     = intval($sub['passing_marks']);
+                                                                $attemptCount = intval($sub['assessment_count']);
+                                                                $subStatus   = intval($sub['submission_status']);
+                                                            ?>
+                                                            <?php if($passStatus === 'manual_pass'): ?>
+                                                            <button type="button"
+                                                                class="btn btn-sm btn-secondary ms-1 disabled"
+                                                                title="Manually Passed">
+                                                                <i class="ti ti-award me-1"></i>Manually Passed
+                                                            </button>
+                                                            <?php elseif($obtained >= $passing): ?>
+                                                            <?php if($subStatus === 2): ?>
                                                             <button type="button"
                                                                 class="btn btn-sm btn-success ms-1"
-                                                                title="Pass & Proceed to Enrolment"
-                                                                onclick="handleAction('pass', <?php echo $sub['submission_id']; ?>, <?php echo $sub['assessment_id']; ?>, <?php echo $sub['student_enrol_id']; ?>)">
-                                                                 Pass & Proceed to Enrolment
+                                                                title="Passed & Proceed to Enrolment"
+                                                                disabled>
+                                                                <i class="ti ti-check me-1"></i>Passed & Proceed to Enrolment
                                                             </button>
-                                                            <?php elseif(intval($sub['obtained_marks']) < intval($sub['passing_marks']) && intval($sub['assessment_count']) < 3): ?>
+                                                            <?php else: ?>
+                                                            <button type="button"
+                                                                class="btn btn-sm btn-success ms-1"
+                                                                title="Pass & Process to Enrolment"
+                                                                disabled>
+                                                                <i class="ti ti-check me-1"></i>Pass & Process to Enrolment
+                                                            </button>
+                                                            <?php endif; ?>
+                                                            <?php elseif($attemptCount < 3): ?>
                                                             <button type="button"
                                                                 class="btn btn-sm btn-warning ms-1"
                                                                 title="Reassign"
                                                                 onclick="handleAction('reassign', <?php echo $sub['submission_id']; ?>, <?php echo $sub['assessment_id']; ?>, <?php echo $sub['student_enrol_id']; ?>)">
-                                                                <i class="ti ti-refresh"></i> Reassign
-                                                            </button>
-                                                           
-                                                            <?php elseif(intval($sub['obtained_marks']) < intval($sub['passing_marks']) ): ?>
-                                                            <?php $passStatus = $sub['passing_status'] ?? ''; ?>
-                                                            <?php if($passStatus === 'pass'): ?>
-                                                            <button type="button"
-                                                                class="btn btn-sm btn-success ms-1 disabled"
-                                                                title="Passed">
-                                                                <i class="ti ti-check"></i> Pass
-                                                            </button>
-                                                            <?php elseif($passStatus === 'manual_pass'): ?>
-                                                            <button type="button"
-                                                                class="btn btn-sm btn-secondary ms-1 disabled"
-                                                                title="Manually Passed">
-                                                                <i class="ti ti-award"></i> Manually Passed
+                                                                <i class="ti ti-refresh me-1"></i>Reassign
                                                             </button>
                                                             <?php else: ?>
                                                             <button type="button"
                                                                 class="btn btn-sm btn-danger ms-1"
                                                                 title="Manual Pass"
                                                                 onclick="handleAction('manual_pass', <?php echo $sub['submission_id']; ?>, <?php echo $sub['assessment_id']; ?>, <?php echo $sub['student_enrol_id']; ?>)">
-                                                                <i class="ti ti-award"></i> Manual Pass
+                                                                <i class="ti ti-award me-1"></i>Manual Pass
                                                             </button>
-                                                            <?php endif; ?>
                                                             <?php endif; ?>
                                                             
 

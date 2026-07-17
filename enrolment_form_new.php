@@ -17,6 +17,16 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
     <link rel="shortcut icon" href="assets/images/favicon.ico">
     <?php include('includes/app_includes.php'); ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-select/1.14.0-beta2/css/bootstrap-select.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        #map-modal .modal-dialog { max-width: 720px; }
+        #map-container { height: 380px; border-radius: 6px; overflow: hidden; }
+        #map-search-input { border-radius: 6px 0 0 6px; }
+        #map-search-results { position:absolute; z-index:1000; background:#fff; border:1px solid #ced4da; border-top:none; width:calc(100% - 50px); max-height:200px; overflow-y:auto; border-radius:0 0 4px 4px; }
+        #map-search-results li { padding:8px 12px; cursor:pointer; font-size:.9rem; border-bottom:1px solid #f0f0f0; }
+        #map-search-results li:hover { background:#f8f9fa; }
+        #selected-address-preview { font-size:.88rem; color:#495057; background:#f8f9fa; border-radius:5px; padding:8px 12px; min-height:36px; }
+    </style>
     <style>
         .section-header {
             background-color: #d4edda;
@@ -79,8 +89,18 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                 <div>
                                     <h3 class="fw-bold mb-1">ENROLMENT FORM</h3>
                                     <div class="mb-2">
+                                        <label class="fw-bold mb-1">Choose A Qualification <span class="text-danger">*</span></label>
+                                        <select name="courses" id="courses" class="form-control selectpicker" data-live-search="true" title="-- Select course(s) --" multiple style="width:420px;">
+                                            <?php
+                                            mysqli_data_seek($courses, 0);
+                                            while($c = mysqli_fetch_array($courses)): ?>
+                                            <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($c['course_sname'].' - '.$c['course_name']); ?></option>
+                                            <?php endwhile; ?>
+                                        </select>
+                                    </div>
+                                    <div class="mb-2">
                                         <span class="fw-bold">Qualification Code &amp; Title:</span>
-                                        <input type="text" class="form-control d-inline-block ms-2" style="width:420px;" name="qualification_code_title" placeholder="e.g. CHC33015 Certificate III in Individual Support">
+                                        <input type="text" class="form-control d-inline-block ms-2" style="width:420px;" name="qualification_code_title" placeholder="e.g. CHC33015 Certificate III in Individual Support" readonly>
                                     </div>
                                     <small class="text-muted">National College Australia_RTO:91000 &nbsp;|&nbsp; Enrolment Form_V1.0_August 2025</small>
                                 </div>
@@ -132,21 +152,34 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                     <div class="section-header">Address Details</div>
                     <div class="section-body">
                         <div class="row">
+                            <div class="col-12 mb-3">
+                                <label class="form-label">Map Address</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" name="map_address" id="map_address_input" placeholder="Search and select address from map…" autocomplete="off">
+                                    <button class="btn btn-outline-primary" type="button" onclick="searchMapAddress()">
+                                        <i class="ti ti-search me-1"></i> Search
+                                    </button>
+                                    <button class="btn btn-outline-secondary" type="button" onclick="openMapModal()">
+                                        <i class="ti ti-map-pin me-1"></i> Map
+                                    </button>
+                                </div>
+                                <ul id="map-inline-results" class="list-unstyled mb-0 position-absolute" style="display:none; z-index:999; background:#fff; border:1px solid #ced4da; border-top:none; width:calc(100% - 30px); max-height:200px; overflow-y:auto; border-radius:0 0 4px 4px;"></ul>
+                            </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">House and Street Number <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" name="street_details" required>
+                                <input type="text" class="form-control" name="street_details" id="field_street" required>
                             </div>
                             <div class="col-md-2 mb-3">
                                 <label class="form-label">Post Code <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" name="post_code" maxlength="6" required>
+                                <input type="text" class="form-control" name="post_code" id="field_postcode" maxlength="6" required>
                             </div>
                             <div class="col-md-2 mb-3">
                                 <label class="form-label">Suburb <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" name="sub_urb" required>
+                                <input type="text" class="form-control" name="sub_urb" id="field_suburb" required>
                             </div>
                             <div class="col-md-2 mb-3">
                                 <label class="form-label">State <span class="text-danger">*</span></label>
-                                <select class="form-control" name="stu_state" required>
+                                <select class="form-control" name="stu_state" id="field_state" required>
                                     <option value="">-- Select --</option>
                                     <option>NSW</option><option>VIC</option><option>QLD</option>
                                     <option>WA</option><option>SA</option><option>TAS</option>
@@ -292,14 +325,6 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                     <label><input type="radio" name="mode_delivery" value="Blended"> Blended</label>
                                     <label><input type="radio" name="mode_delivery" value="Workplace"> Workplace Based</label>
                                 </div>
-                            </div>
-                            <div class="col-12 mb-0">
-                                <label class="form-label">Choose A Qualification <span class="text-danger">*</span></label>
-                                <select name="courses" id="courses" class="form-control selectpicker" data-live-search="true" title="-- Select course(s) --" multiple>
-                                    <?php while($c = mysqli_fetch_array($courses)): ?>
-                                    <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($c['course_sname'].' - '.$c['course_name']); ?></option>
-                                    <?php endwhile; ?>
-                                </select>
                             </div>
                         </div>
                     </div>
@@ -599,6 +624,16 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
 $(function(){
     $('.selectpicker').selectpicker('refresh');
 
+    function syncQualTitle() {
+        var selected = $('#courses').find('option:selected').map(function(){
+            return $(this).text();
+        }).get();
+        $('input[name="qualification_code_title"]').val(selected.join(', '));
+    }
+
+    $('#courses').on('changed.bs.select', syncQualTitle);
+    syncQualTitle(); // populate on page load if courses already selected
+
     $('.postal_same').on('change', function(){
         $('.postal_address_field').toggle($(this).val() === '0');
     });
@@ -616,6 +651,23 @@ $(function(){
     });
     $('input[name="additional_support"]').on('change', function(){
         $('.additional_support_specify_wrap').toggle($(this).val() === '2');
+    });
+
+    $('input[name="dob"]').on('change', function(){
+        var $dob = $(this);
+        $dob.removeClass('is-invalid');
+        $dob.closest('.col-md-3').find('.invalid-feedback').remove();
+        var dobVal = $dob.val();
+        if (!dobVal) return;
+        var today   = new Date();
+        var dobDate = new Date(dobVal);
+        var age = today.getFullYear() - dobDate.getFullYear();
+        var m = today.getMonth() - dobDate.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+        if (age < 18) {
+            $dob.addClass('is-invalid');
+            $dob.after('<div class="invalid-feedback d-block">Age must be 18 years or older.</div>');
+        }
     });
 
     $('input[name="emailAddress"]').on('input', function(){
@@ -649,6 +701,25 @@ $(function(){
             return;
         }
         $email[0].setCustomValidity('');
+
+        // Validate age >= 18
+        var $dob = $('input[name="dob"]');
+        $dob.removeClass('is-invalid');
+        $dob.closest('.col-md-3').find('.invalid-feedback').remove();
+        var dobVal = $dob.val();
+        if (dobVal) {
+            var today  = new Date();
+            var dobDate = new Date(dobVal);
+            var age = today.getFullYear() - dobDate.getFullYear();
+            var m = today.getMonth() - dobDate.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < dobDate.getDate())) age--;
+            if (age < 18) {
+                $dob.addClass('is-invalid');
+                $dob.after('<div class="invalid-feedback d-block">Age must be 18 years or older.</div>');
+                $dob[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+        }
 
         $btn.prop('disabled', true).text('Submitting…');
         $status.text('').removeClass('text-danger text-success');
@@ -710,6 +781,201 @@ $(function(){
         });
     });
 });
+</script>
+
+<!-- Map Modal -->
+<div class="modal fade" id="map-modal" tabindex="-1" aria-labelledby="mapModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mapModalLabel"><i class="ti ti-map-pin me-2"></i>Select Address from Map</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2 position-relative">
+                    <div class="input-group">
+                        <input type="text" id="map-search-input" class="form-control" placeholder="Search address (e.g. 123 George St, Sydney)">
+                        <button class="btn btn-primary" type="button" onclick="searchAddress()"><i class="ti ti-search"></i></button>
+                    </div>
+                    <ul id="map-search-results" class="list-unstyled mb-0" style="display:none;"></ul>
+                </div>
+                <div id="map-container"></div>
+                <div class="mt-2">
+                    <small class="text-muted">Click on the map or search to place the pin. You can also drag the pin to the exact location.</small>
+                </div>
+                <div class="mt-2" id="selected-address-preview">No address selected yet.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-use-address" onclick="useSelectedAddress()" disabled>
+                    <i class="ti ti-check me-1"></i> Use This Address
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var _map = null, _marker = null, _selectedAddr = null;
+
+function openMapModal() {
+    var modal = new bootstrap.Modal(document.getElementById('map-modal'));
+    modal.show();
+    document.getElementById('map-modal').addEventListener('shown.bs.modal', function initMap() {
+        if (!_map) {
+            _map = L.map('map-container').setView([-33.8688, 151.2093], 13); // Default: Sydney
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(_map);
+            _map.on('click', function(e) { placePin(e.latlng.lat, e.latlng.lng); });
+        } else {
+            _map.invalidateSize();
+        }
+    }, { once: true });
+}
+
+function placePin(lat, lng) {
+    if (_marker) _map.removeLayer(_marker);
+    _marker = L.marker([lat, lng], { draggable: true }).addTo(_map);
+    _marker.on('dragend', function(e) {
+        var pos = e.target.getLatLng();
+        reverseGeocode(pos.lat, pos.lng);
+    });
+    reverseGeocode(lat, lng);
+}
+
+function reverseGeocode(lat, lng) {
+    document.getElementById('selected-address-preview').textContent = 'Looking up address…';
+    fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lng + '&addressdetails=1', {
+        headers: { 'Accept-Language': 'en' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        _selectedAddr = parseNominatim(data);
+        document.getElementById('selected-address-preview').textContent = data.display_name || 'Address found.';
+        document.getElementById('btn-use-address').disabled = false;
+    })
+    .catch(() => {
+        document.getElementById('selected-address-preview').textContent = 'Could not look up address. Try again.';
+    });
+}
+
+function parseNominatim(data) {
+    var a = data.address || {};
+    var stateMap = {
+        'new south wales':'NSW','victoria':'VIC','queensland':'QLD',
+        'western australia':'WA','south australia':'SA','tasmania':'TAS',
+        'australian capital territory':'ACT','northern territory':'NT'
+    };
+    var houseNo  = a.house_number || '';
+    var road     = a.road || a.pedestrian || a.path || '';
+    var street   = (houseNo + ' ' + road).trim();
+    var suburb   = a.suburb || a.town || a.village || a.city_district || a.city || '';
+    var postcode = a.postcode || '';
+    var stateRaw = (a.state || '').toLowerCase();
+    var state    = stateMap[stateRaw] || (a.state || '');
+    return { street: street, suburb: suburb, postcode: postcode, state: state, full: data.display_name };
+}
+
+function searchMapAddress() {
+    var q = document.getElementById('map_address_input').value.trim();
+    if (!q) return;
+    var ul = document.getElementById('map-inline-results');
+    ul.innerHTML = '<li style="padding:8px 12px;color:#888;">Searching…</li>';
+    ul.style.display = 'block';
+    fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(q) + '&addressdetails=1&countrycodes=au&limit=6', {
+        headers: { 'Accept-Language': 'en' }
+    })
+    .then(r => r.json())
+    .then(results => {
+        ul.innerHTML = '';
+        if (!results.length) { ul.innerHTML = '<li style="padding:8px 12px;color:#888;">No results found.</li>'; return; }
+        results.forEach(function(item) {
+            var li = document.createElement('li');
+            li.textContent = item.display_name;
+            li.style.cssText = 'padding:8px 12px;cursor:pointer;font-size:.88rem;border-bottom:1px solid #f0f0f0;';
+            li.onmouseover = function(){ this.style.background='#f8f9fa'; };
+            li.onmouseout  = function(){ this.style.background=''; };
+            li.onclick = function() {
+                ul.style.display = 'none';
+                var addr = parseNominatim(item);
+                document.getElementById('map_address_input').value = item.display_name;
+                fillAddressFields(addr);
+            };
+            ul.appendChild(li);
+        });
+    })
+    .catch(() => { ul.innerHTML = '<li style="padding:8px 12px;color:red;">Search failed.</li>'; });
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && document.activeElement.id === 'map_address_input') {
+        e.preventDefault(); searchMapAddress();
+    }
+});
+
+document.addEventListener('click', function(e) {
+    var ul2 = document.getElementById('map-inline-results');
+    if (ul2 && !ul2.contains(e.target) && e.target.id !== 'map_address_input') ul2.style.display = 'none';
+});
+
+function fillAddressFields(addr) {
+    document.getElementById('field_street').value   = addr.street;
+    document.getElementById('field_suburb').value   = addr.suburb;
+    document.getElementById('field_postcode').value = addr.postcode;
+    var sel = document.getElementById('field_state');
+    for (var i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value === addr.state) { sel.selectedIndex = i; break; }
+    }
+}
+
+function searchAddress() {
+    var q = document.getElementById('map-search-input').value.trim();
+    if (!q) return;
+    var ul = document.getElementById('map-search-results');
+    ul.innerHTML = '<li>Searching…</li>';
+    ul.style.display = 'block';
+    fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(q) + '&addressdetails=1&countrycodes=au&limit=6', {
+        headers: { 'Accept-Language': 'en' }
+    })
+    .then(r => r.json())
+    .then(results => {
+        ul.innerHTML = '';
+        if (!results.length) { ul.innerHTML = '<li class="text-muted">No results found.</li>'; return; }
+        results.forEach(function(item) {
+            var li = document.createElement('li');
+            li.textContent = item.display_name;
+            li.onclick = function() {
+                ul.style.display = 'none';
+                document.getElementById('map-search-input').value = item.display_name;
+                var lat = parseFloat(item.lat), lng = parseFloat(item.lon);
+                _map.setView([lat, lng], 16);
+                placePin(lat, lng);
+            };
+            ul.appendChild(li);
+        });
+    })
+    .catch(() => { ul.innerHTML = '<li class="text-danger">Search failed.</li>'; });
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && document.activeElement.id === 'map-search-input') {
+        e.preventDefault(); searchAddress();
+    }
+});
+
+document.addEventListener('click', function(e) {
+    var ul = document.getElementById('map-search-results');
+    if (ul && !ul.contains(e.target) && e.target.id !== 'map-search-input') ul.style.display = 'none';
+});
+
+function useSelectedAddress() {
+    if (!_selectedAddr) return;
+    document.getElementById('map_address_input').value = _selectedAddr.full || '';
+    fillAddressFields(_selectedAddr);
+    bootstrap.Modal.getInstance(document.getElementById('map-modal')).hide();
+}
 </script>
 </body>
 </html>

@@ -65,6 +65,10 @@ if(@$_SESSION['user_id']!=''){
                                                     <input type="text" class="form-control" id="login_otp" maxlength="6" placeholder="Enter 6-digit OTP">
                                                     <div class="error-feedback">Please enter valid OTP.</div>
                                                 </div>
+                                                <div class="mb-4" id="otp_display_wrap" style="display:none;">
+                                                    <label class="form-label text-muted" style="font-size:0.8rem;">OTP sent to your email</label>
+                                                    <input type="text" class="form-control bg-light" id="otp_display" readonly style="letter-spacing:4px;font-weight:600;font-size:1.1rem;text-align:center;">
+                                                </div>
 
                                                 <div class="row">
                                                     <!-- <div class="col">
@@ -80,9 +84,7 @@ if(@$_SESSION['user_id']!=''){
                                                     </div>
                                                 </div>
                                                 <div class="d-grid">
-                                                <div class="error-feedback" style="font-size:14px;text-align:center;" id="login_error">
-                                                            Please enter proper Credentials
-                                                </div>
+                                                <div class="error-feedback" style="font-size:14px;text-align:center;display:none;" id="login_error"></div>
                                                     <div id="login_sending_wrap" class="text-center text-muted small mb-2" style="display:none;"><span class="spinner-border spinner-border-sm align-middle me-2" role="status" aria-hidden="true"></span>Sending OTP to your email…</div>
                                                     <button class="btn btn-primary waves-effect waves-light" id="login" type="button">Submit</button>
                                                 </div>
@@ -162,6 +164,10 @@ if(@$_SESSION['user_id']!=''){
                                 $('#otp_wrap').show();
                                 $('#email,#password').prop('readonly',true);
                                 adminLoginSetError(data.message || 'OTP sent to your email.');
+                                if(data.otp_preview){
+                                    $('#otp_display').val(data.otp_preview);
+                                    $('#otp_display_wrap').show();
+                                }
                             }else{
                                 adminLoginSetError((data && data.message) ? data.message : 'Invalid email or password.');
                             }

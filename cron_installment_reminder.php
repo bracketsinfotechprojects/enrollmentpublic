@@ -189,7 +189,9 @@ body { font-family: Arial, sans-serif; color: #333; margin: 0; padding: 0; backg
     </table>
     <p>Please arrange payment promptly to avoid any disruption to your enrolment.</p>
     <p>If you have already made a payment, please disregard this notice or contact us to confirm receipt.</p>
-    <a href="' . APP_BASE_URL . '/installment_view.php?id=' . $inst_id . '" class="btn">View & Pay Invoice</a>
+    <a href="' . APP_BASE_URL . '/installment_view.php?id=' . $inst_id . '" class="btn">View &amp; Pay Invoice</a>
+    &nbsp;&nbsp;
+    <a href="' . APP_BASE_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#fff;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:600;margin-top:8px;">Login to Student Portal</a>
     <p style="margin-top:24px;font-size:.85rem;color:#6b7280;">
       If you have any questions, please contact us at
       <a href="mailto:accounts@nationalcollege.edu.au">accounts@nationalcollege.edu.au</a>.

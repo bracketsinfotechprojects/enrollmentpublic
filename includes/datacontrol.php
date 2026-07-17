@@ -381,7 +381,8 @@ if(isset($_POST['send_enquiry_status_email']) && isset($_POST['enquiry_id']) && 
         if(!function_exists('send_mail')){
             require_once(__DIR__ . '/mail_function.php');
         }
-        $body_html = '<div style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#333;">' . nl2br(htmlspecialchars($body_sent, ENT_QUOTES, 'UTF-8')) . '</div>';
+        $body_html = '<div style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#333;">' . nl2br(htmlspecialchars($body_sent, ENT_QUOTES, 'UTF-8')) . '</div>'
+                   . '<p style="margin:20px 0;"><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>';
         $st_id_for_log = isset($row['st_id']) ? (int) $row['st_id'] : 0;
         $mail_ctx = array(
             'email_category' => 'enquiry_status',
@@ -677,6 +678,12 @@ if(@$_POST['formName']=='student_enquiry'){
     if (!mysqli_fetch_assoc(mysqli_query($connection, "SHOW COLUMNS FROM student_enquiry LIKE 'st_enquiry_college'"))) {
         @mysqli_query($connection, "ALTER TABLE student_enquiry ADD COLUMN st_enquiry_college TINYINT NULL DEFAULT NULL COMMENT '1=Apt Training,2=Milton,3=NCA,4=Power Ed,5=Auz Training' AFTER `st_location`");
     }
+    if (!mysqli_fetch_assoc(mysqli_query($connection, "SHOW COLUMNS FROM student_enquiry LIKE 'st_dob'"))) {
+        @mysqli_query($connection, "ALTER TABLE student_enquiry ADD COLUMN st_dob DATE NULL DEFAULT NULL AFTER `st_surname`");
+    }
+    if (!mysqli_fetch_assoc(mysqli_query($connection, "SHOW COLUMNS FROM student_enquiry LIKE 'map_address'"))) {
+        @mysqli_query($connection, "ALTER TABLE student_enquiry ADD COLUMN map_address TEXT NULL DEFAULT NULL");
+    }
 
     // Only mandatory field: valid email. Everything else can be empty (partial save / draft).
     $emailRaw = trim((string)($_POST['emailAddress'] ?? ''));
@@ -706,6 +713,10 @@ $enquiryDate=($enquiryDate === '') ? date('Y-m-d H:i:s') : $enquiryDate;
 $enquiryDate=mysqli_real_escape_string($connection, $enquiryDate);
 
 $surname=mysqli_real_escape_string($connection, trim((string)($_POST['surname'] ?? '')));
+$dob_raw = trim((string)($_POST['dob'] ?? ''));
+$dob = ($dob_raw !== '' && strtotime($dob_raw)) ? mysqli_real_escape_string($connection, date('Y-m-d', strtotime($dob_raw))) : '';
+$dob_sql = $dob !== '' ? "'$dob'" : 'NULL';
+$map_address = mysqli_real_escape_string($connection, trim((string)($_POST['map_address'] ?? '')));
 $suburb=mysqli_real_escape_string($connection, trim((string)($_POST['suburb'] ?? '')));
 $stuState=isset($_POST['stuState']) && $_POST['stuState'] !== '' ? mysqli_real_escape_string($connection, (string)$_POST['stuState']) : '0';
 $postCode=isset($_POST['postCode']) && $_POST['postCode'] !== '' ? (int)$_POST['postCode'] : 0;
@@ -981,7 +992,7 @@ if($checkId==0){
 
     $enquiry_source_val = $enquiry_source > 0 ? $enquiry_source : 'NULL';
 $enquiry_college_val = $enquiry_college > 0 ? $enquiry_college : 'NULL';
-$query=mysqli_query($connection,"INSERT INTO student_enquiry(st_name,st_member_name,st_phno,st_email,st_course,st_fee,st_visa_status,st_visa_condition,st_visa_note,st_surname,st_suburb,st_state,st_post_code,st_visited,st_heared,st_hearedby,st_startplan_date,st_refered,st_refer_name,st_refer_alumni,st_comments,st_pref_comments,st_appoint_book,st_remarks,st_street_details,st_enquiry_for,st_enquiry_date,st_course_type,st_shore,st_ethnicity,st_created_by,st_enquiry_source,st_location,st_enquiry_college,st_contact_notes,student_user_id)VALUES('$studentName','$memberName','$contactName','$emailAddress','$courses','$payment',$visaStatus,$visaCondition,'$visaNote','$surname','$suburb','$stuState',$postCode,$visit_before,'$hear_about','$hearedby','$plan_to_start_date',$refer_select,'$referer_name',$refer_alumni,'$comments','$prefComment',$appointment_booked,'$remarks','$streetDetails',$enquiryFor,'$enquiryDate',$courseType,$shore,'$ethnicity',$created_by,$enquiry_source_val,'$location',$enquiry_college_val,'$contact_notes',$student_user_id)");
+$query=mysqli_query($connection,"INSERT INTO student_enquiry(st_name,st_member_name,st_phno,st_email,st_course,st_fee,st_visa_status,st_visa_condition,st_visa_note,st_surname,st_dob,st_suburb,st_state,st_post_code,st_visited,st_heared,st_hearedby,st_startplan_date,st_refered,st_refer_name,st_refer_alumni,st_comments,st_pref_comments,st_appoint_book,st_remarks,st_street_details,st_enquiry_for,st_enquiry_date,st_course_type,st_shore,st_ethnicity,st_created_by,st_enquiry_source,st_location,st_enquiry_college,st_contact_notes,student_user_id,map_address)VALUES('$studentName','$memberName','$contactName','$emailAddress','$courses','$payment',$visaStatus,$visaCondition,'$visaNote','$surname',$dob_sql,'$suburb','$stuState',$postCode,$visit_before,'$hear_about','$hearedby','$plan_to_start_date',$refer_select,'$referer_name',$refer_alumni,'$comments','$prefComment',$appointment_booked,'$remarks','$streetDetails',$enquiryFor,'$enquiryDate',$courseType,$shore,'$ethnicity',$created_by,$enquiry_source_val,'$location',$enquiry_college_val,'$contact_notes',$student_user_id,'$map_address')");
     
     echo mysqli_error($connection);
     $lastId=mysqli_insert_id($connection);
@@ -1061,7 +1072,7 @@ $query=mysqli_query($connection,"INSERT INTO student_enquiry(st_name,st_member_n
 
     $enquiry_source_update = $enquiry_source > 0 ? $enquiry_source : 'NULL';
 $enquiry_college_update = $enquiry_college > 0 ? $enquiry_college : 'NULL';
-if(mysqli_query($connection,"UPDATE student_enquiry SET `st_name`='$studentName',`st_member_name`='$memberName' ,`st_phno`='$contactName',`st_email`='$emailAddress',`st_course`='$courses',`st_fee`='$payment',`st_visa_status`=$visaStatus,`st_visa_condition`=$visaCondition ,`st_visa_note`='$visaNote', `st_surname`='$surname' , `st_suburb`= '$suburb' , `st_state`='$stuState',`st_post_code`= $postCode,`st_visited`=$visit_before,`st_heared`='$hear_about',`st_hearedby`='$hearedby',`st_startplan_date`='$plan_to_start_date',`st_refered`=$refer_select,`st_refer_name`='$referer_name',`st_refer_alumni`=$refer_alumni,`st_comments`='$comments',`st_pref_comments`='$prefComment',`st_appoint_book`= $appointment_booked,`st_remarks`='$remarks',`st_street_details`= '$streetDetails' , `st_enquiry_for`= $enquiryFor , `st_enquiry_date`='$enquiryDate' ,`st_course_type`=$courseType , `st_shore`=$shore,`st_ethnicity`='$ethnicity',`student_user_id`=$student_user_id,`st_modified_by`= $created_by , `st_modified_date`='$now', `st_enquiry_source`=$enquiry_source_update, `st_location`='$location', `st_enquiry_college`=$enquiry_college_update, `st_contact_notes`='$contact_notes' WHERE `st_id`=$checkId")){        
+if(mysqli_query($connection,"UPDATE student_enquiry SET `st_name`='$studentName',`st_member_name`='$memberName' ,`st_phno`='$contactName',`st_email`='$emailAddress',`st_course`='$courses',`st_fee`='$payment',`st_visa_status`=$visaStatus,`st_visa_condition`=$visaCondition ,`st_visa_note`='$visaNote', `st_surname`='$surname', `st_dob`=$dob_sql, `st_suburb`= '$suburb' , `st_state`='$stuState',`st_post_code`= $postCode,`st_visited`=$visit_before,`st_heared`='$hear_about',`st_hearedby`='$hearedby',`st_startplan_date`='$plan_to_start_date',`st_refered`=$refer_select,`st_refer_name`='$referer_name',`st_refer_alumni`=$refer_alumni,`st_comments`='$comments',`st_pref_comments`='$prefComment',`st_appoint_book`= $appointment_booked,`st_remarks`='$remarks',`st_street_details`= '$streetDetails' , `st_enquiry_for`= $enquiryFor , `st_enquiry_date`='$enquiryDate' ,`st_course_type`=$courseType , `st_shore`=$shore,`st_ethnicity`='$ethnicity',`student_user_id`=$student_user_id,`st_modified_by`= $created_by , `st_modified_date`='$now', `st_enquiry_source`=$enquiry_source_update, `st_location`='$location', `st_enquiry_college`=$enquiry_college_update, `st_contact_notes`='$contact_notes', `map_address`='$map_address' WHERE `st_id`=$checkId")){        
 
         // insert course Type data
         if($courseType==1){
@@ -2336,6 +2347,11 @@ if (@$_POST['formName'] == 'student_enrols_online') {
 
 // --- Enrolment Form New (dedicated table) ---
 if (@$_POST['formName'] == 'save_enrolment_form_new') {
+    // Auto-add map_address column if missing
+    $mac = mysqli_query($connection, "SHOW COLUMNS FROM enrolment_form_new LIKE 'map_address'");
+    if ($mac && mysqli_num_rows($mac) === 0) {
+        mysqli_query($connection, "ALTER TABLE enrolment_form_new ADD COLUMN map_address TEXT DEFAULT NULL AFTER stu_state");
+    }
     ob_clean();
     header('Content-Type: application/json');
 
@@ -2365,12 +2381,20 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
 
     // Submitter info from session
     $sess_type = @$_SESSION['user_type'];
-    if ($sess_type === 1)        $user_type = 'admin';
-    elseif ($sess_type === 2)    $user_type = 'staff';
+    if ($sess_type === 1)             $user_type = 'admin';
+    elseif ($sess_type === 2)         $user_type = 'staff';
     elseif ($sess_type === 'student') $user_type = 'student';
-    else                         $user_type = 'admin';
-    $username = mysqli_real_escape_string($connection, @$_SESSION['user_name'] ?? '');
+    else                              $user_type = 'admin';
+
+    // For students the session stores user_name or falls back to full_name
+    $sess_uname = @$_SESSION['user_name'] ?? (@$_SESSION['full_name'] ?? '');
+    $username = mysqli_real_escape_string($connection, $sess_uname);
     $user_type = mysqli_real_escape_string($connection, $user_type);
+
+    // form_source: 'student_portal' when submitted from student form, else default
+    $form_source_val = mysqli_real_escape_string($connection,
+        isset($_POST['form_source']) ? trim($_POST['form_source']) : 'enrolment_form_new'
+    );
 
     // Document upload (saved as [{name, file}])
     $uploadDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR;
@@ -2417,6 +2441,7 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
     $post_code                   = mysqli_real_escape_string($connection, $d('post_code'));
     $sub_urb                     = mysqli_real_escape_string($connection, $d('sub_urb'));
     $stu_state                   = mysqli_real_escape_string($connection, $d('stu_state'));
+    $map_address                 = mysqli_real_escape_string($connection, $d('map_address'));
     $postal_same_as_above        = $d('postal_same_as_above') !== '' ? $di('postal_same_as_above') : 0;
     $postal_address              = mysqli_real_escape_string($connection, $d('postal_address'));
     $english_read_write          = $di('english_read_write');
@@ -2512,10 +2537,10 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
     $sig_img_esc = mysqli_real_escape_string($connection, $signature_image_val);
 
     $insert = "INSERT INTO enrolment_form_new (
-        user_type, username,
+        user_type, username, form_source,
         qualification_code_title,
         usi_id, given_name, surname, age_declaration_18, dob, gender_check,
-        street_details, post_code, sub_urb, stu_state,
+        street_details, post_code, sub_urb, stu_state, map_address,
         postal_same_as_above, postal_address, english_read_write,
         mobile_num, work_phone, home_phone, email_address,
         em_full_name, em_relation, em_mobile_num,
@@ -2535,10 +2560,10 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
         candidate_declaration, candidate_full_name, candidate_date, candidate_signature,
         enquiry_id, rto_name, branch_name, photo_paths, updated_status, student_user_id, signature_image
     ) VALUES (
-        '$user_type', '$username',
+        '$user_type', '$username', '$form_source_val',
         '$qualification_code_title',
         '$usi_id', '$given_name', '$surname', $age_declaration_18, $dob_val, $gender_check,
-        '$street_details', '$post_code', '$sub_urb', '$stu_state',
+        '$street_details', '$post_code', '$sub_urb', '$stu_state', '$map_address',
         $postal_same_as_above, '$postal_address', $english_read_write,
         '$mobile_num', '$work_phone', '$home_phone', '$email_address',
         '$em_full_name', '$em_relation', '$em_mobile_num',
@@ -2608,14 +2633,20 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
         exit;
     }
 
-    // Document upload — append new docs with names if any (saved as [{name, file}])
-    $photo_paths_upd = null;
+    // Kept existing docs (user did not remove)
+    $kept_docs = [];
+    if (!empty($_POST['kept_docs'])) {
+        $parsed_kept = json_decode($_POST['kept_docs'], true);
+        if (is_array($parsed_kept)) $kept_docs = $parsed_kept;
+    }
+
+    // New document uploads
     $uploadDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR;
     if (!is_dir($uploadDir)) @mkdir($uploadDir, 0755, true);
+    $uploaded = [];
     if (!empty($_FILES['image']['name'][0])) {
         $doc_names_raw = isset($_POST['doc_names']) ? json_decode($_POST['doc_names'], true) : [];
         if (!is_array($doc_names_raw)) $doc_names_raw = [];
-        $uploaded = array();
         foreach ($_FILES['image']['name'] as $k => $fileName) {
             $tmp = $_FILES['image']['tmp_name'][$k];
             if (!is_uploaded_file($tmp)) continue;
@@ -2627,8 +2658,11 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
                 $uploaded[] = ['name' => $label, 'file' => $uname];
             }
         }
-        if (!empty($uploaded)) $photo_paths_upd = mysqli_real_escape_string($connection, json_encode($uploaded));
     }
+
+    // Merge kept + new; always write photo_paths so removals are persisted
+    $final_photos    = array_merge($kept_docs, $uploaded);
+    $photo_paths_upd = mysqli_real_escape_string($connection, json_encode($final_photos));
 
     // Signature image upload — replace if new file provided
     $signature_image_upd = null;
@@ -2651,6 +2685,7 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
     $post_code                   = mysqli_real_escape_string($connection, $d('post_code'));
     $sub_urb                     = mysqli_real_escape_string($connection, $d('sub_urb'));
     $stu_state                   = mysqli_real_escape_string($connection, $d('stu_state'));
+    $map_address                 = mysqli_real_escape_string($connection, $d('map_address'));
     $postal_same_as_above        = $d('postal_same_as_above') !== '' ? $di('postal_same_as_above') : 0;
     $postal_address              = mysqli_real_escape_string($connection, $d('postal_address'));
     $english_read_write          = $di('english_read_write');
@@ -2708,14 +2743,17 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
     $dob_val_upd   = $dob ? "'$dob'" : 'NULL';
     $cdate_val_upd = $candidate_date ? "'$candidate_date'" : 'NULL';
 
-    $photo_set     = $photo_paths_upd     ? ", photo_paths='$photo_paths_upd'"               : '';
-    $sig_image_set = $signature_image_upd ? ", signature_image='$signature_image_upd'" : '';
+    $photo_set      = ", photo_paths='$photo_paths_upd'";
+    $sig_image_set  = $signature_image_upd ? ", signature_image='$signature_image_upd'" : '';
+    $form_source_upd = mysqli_real_escape_string($connection,
+        isset($_POST['form_source']) ? trim($_POST['form_source']) : ''
+    );
 
     $upd = "UPDATE enrolment_form_new SET
         qualification_code_title='$qualification_code_title',
         usi_id='$usi_id', given_name='$given_name', surname='$surname',
         age_declaration_18=$age_declaration_18, dob=$dob_val_upd, gender_check=$gender_check,
-        street_details='$street_details', post_code='$post_code', sub_urb='$sub_urb', stu_state='$stu_state',
+        street_details='$street_details', post_code='$post_code', sub_urb='$sub_urb', stu_state='$stu_state', map_address='$map_address',
         postal_same_as_above=$postal_same_as_above, postal_address='$postal_address',
         english_read_write=$english_read_write,
         mobile_num='$mobile_num', work_phone='$work_phone', home_phone='$home_phone',
@@ -2743,7 +2781,8 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
         candidate_declaration=$candidate_declaration, candidate_full_name='$candidate_full_name',
         candidate_date=$cdate_val_upd, candidate_signature='$candidate_signature',
         updated_status='resolve_query',
-        student_user_id=$student_user_id_upd
+        student_user_id=$student_user_id_upd,
+        form_source=IF(form_source='enrolment_form_new' AND '$form_source_upd'<>'', '$form_source_upd', form_source)
         $photo_set
         $sig_image_set
         WHERE id=$enrolment_id_upd";
@@ -3343,14 +3382,44 @@ if(@$_POST['formName']=='login_request_otp'){
             echo json_encode(array('success'=>false,'message'=>'Invalid email or password.'));
             exit;
         }
-        $debug_step = 'session_write';
-        $_SESSION['user_id']     = (int)$id['user_id'];
-        $_SESSION['user_type']   = (int)$id['user_type'];
-        $_SESSION['user_name']   = $id['user_name'];
-        $_SESSION['user_log_id'] = $id['user_log_id'];
-        unset($_SESSION['login_otp_pending'], $_SESSION['login_otp_admin'], $_SESSION['login_otp_student'], $_SESSION['login_otp_bind']);
-        $redirect = ((int)$id['user_type'] === 1 || (int)$id['user_type'] === 2) ? 'dashboard.php' : 'student_docs.php';
-        echo json_encode(array('success'=>true,'auto_login'=>true,'user_type'=>(int)$id['user_type'],'redirect'=>$redirect));
+        $debug_step = 'otp_generate';
+        $otp_code   = auth_login_otp_random_code();
+        $bind       = auth_login_otp_random_bind();
+        $ip_esc     = mysqli_real_escape_string($connection, auth_login_otp_client_ip());
+        $ua_esc     = mysqli_real_escape_string($connection, auth_login_otp_user_agent());
+        $bind_esc   = mysqli_real_escape_string($connection, $bind);
+        $otp_esc    = mysqli_real_escape_string($connection, $otp_code);
+        $user_pk    = (int)$id['user_id'];
+        $ttl        = defined('AUTH_LOGIN_OTP_TTL_SECONDS') ? (int)AUTH_LOGIN_OTP_TTL_SECONDS : 600;
+
+        $debug_step = 'otp_revoke_old';
+        auth_login_otp_revoke_active($connection, 'admin', $email_esc);
+
+        $debug_step = 'otp_insert';
+        $ins = mysqli_query($connection,
+            "INSERT INTO login_otp_challenges
+             (channel, email, user_pk, otp_code, session_bind, expires_at, is_used, verify_attempts, max_verify_attempts, ip_request, user_agent, created_at)
+             VALUES
+             ('admin', '$email_esc', $user_pk, '$otp_esc', '$bind_esc',
+              DATE_ADD(NOW(), INTERVAL $ttl SECOND),
+              0, 0, 5, '$ip_esc', '$ua_esc', NOW())"
+        );
+        if(!$ins){
+            echo json_encode(array('success'=>false,'message'=>'Could not create verification. Please try again.'));
+            exit;
+        }
+
+        $debug_step = 'otp_send';
+        $_SESSION['login_otp_pending'] = array('channel'=>'admin','bind'=>$bind,'user_pk'=>$user_pk);
+        $_SESSION['login_otp_uid_pending'] = array(
+            'user_id'     => (int)$id['user_id'],
+            'user_type'   => (int)$id['user_type'],
+            'user_name'   => $id['user_name'],
+            'user_log_id' => $id['user_log_id'],
+        );
+        $to_email = $id['user_email'] ?: $email_raw;
+        auth_send_login_otp($to_email, $otp_code, 'Admin Login');
+        echo json_encode(array('success'=>true,'auto_login'=>false,'otp_preview'=>$otp_code,'message'=>'OTP sent to your registered email. Valid for 10 minutes.'));
         exit;
     }catch(Exception $e){
         $resp = array('success'=>false,'message'=>'Login verification failed. Please try again.');
@@ -3437,20 +3506,26 @@ if(@$_POST['formName']=='login_verify_otp'){
     $_SESSION['user_type'] = (int)$u['user_type'];
     $_SESSION['user_name'] = $u['user_name'];
     $_SESSION['user_log_id'] = $u['user_log_id'];
-    unset($_SESSION['login_otp_pending'], $_SESSION['login_otp_admin'], $_SESSION['login_otp_student'], $_SESSION['login_otp_bind']);
+    unset($_SESSION['login_otp_pending'], $_SESSION['login_otp_uid_pending'], $_SESSION['login_otp_admin'], $_SESSION['login_otp_student'], $_SESSION['login_otp_bind']);
     echo json_encode(array('success'=>true,'user_type'=>(int)$_SESSION['user_type']));
     exit;
 }
 
 // Student portal: register (link enquiry by email)
 if(@$_POST['formName']=='student_register'){
-    $email = mysqli_real_escape_string($connection, trim($_POST['email'] ?? ''));
-    $password = $_POST['password'] ?? '';
+    $email     = mysqli_real_escape_string($connection, trim($_POST['email'] ?? ''));
+    $password  = $_POST['password'] ?? '';
     $full_name = mysqli_real_escape_string($connection, trim($_POST['full_name'] ?? ''));
+    $surname   = mysqli_real_escape_string($connection, trim($_POST['surname'] ?? ''));
     $enquiry_id_input = mysqli_real_escape_string($connection, trim($_POST['enquiry_id'] ?? ''));
     if($email === '' || $password === '' || $full_name === ''){
         echo json_encode(array('success' => false, 'message' => 'Email, password and full name are required.'));
         exit;
+    }
+    // Add surname column if it doesn't exist yet
+    $sur_col = mysqli_query($connection, "SHOW COLUMNS FROM student_users LIKE 'l_name'");
+    if($sur_col && mysqli_num_rows($sur_col) === 0){
+        mysqli_query($connection, "ALTER TABLE student_users ADD COLUMN `l_name` VARCHAR(150) DEFAULT NULL AFTER `full_name`");
     }
     if(strlen($password) < 6){
         echo json_encode(array('success' => false, 'message' => 'Password must be at least 6 characters.'));
@@ -3471,13 +3546,13 @@ if(@$_POST['formName']=='student_register'){
     $inactive = mysqli_query($connection, "SELECT id FROM student_users WHERE status=0 AND LOWER(TRIM(email))=LOWER('$email') ORDER BY id DESC LIMIT 1");
     if($inactive && ($ir = mysqli_fetch_assoc($inactive)) && !empty($ir['id'])){
         $student_id = (int)$ir['id'];
-        $up_inactive = mysqli_query($connection, "UPDATE student_users SET password_hash='$password_hash', full_name='$full_name', status=1 WHERE id=$student_id LIMIT 1");
+        $up_inactive = mysqli_query($connection, "UPDATE student_users SET password_hash='$password_hash', full_name='$full_name', l_name='$surname', status=1 WHERE id=$student_id LIMIT 1");
         if(!$up_inactive){
             echo json_encode(array('success' => false, 'message' => 'Registration failed. Please try again.'));
             exit;
         }
     } else {
-        $ins = mysqli_query($connection, "INSERT INTO student_users (email, password_hash, full_name, status) VALUES ('$email','$password_hash','$full_name',1)");
+        $ins = mysqli_query($connection, "INSERT INTO student_users (email, password_hash, full_name, l_name, status) VALUES ('$email','$password_hash','$full_name','$surname',1)");
         if(!$ins){
             echo json_encode(array('success' => false, 'message' => 'Registration failed. Please try again.'));
             exit;
@@ -3517,11 +3592,31 @@ if(@$_POST['formName']=='student_login_request_otp'){
             echo json_encode(array('success' => false, 'message' => 'Invalid email or password.'));
             exit;
         }
-        $_SESSION['user_id']   = (int)$row['id'];
-        $_SESSION['user_type'] = 'student';
-        $_SESSION['user_name'] = $row['full_name'];
-        unset($_SESSION['login_otp_pending'], $_SESSION['login_otp_admin'], $_SESSION['login_otp_student'], $_SESSION['login_otp_bind']);
-        echo json_encode(array('success' => true, 'auto_login' => true, 'redirect' => 'student_docs.php'));
+        $otp_code = auth_login_otp_random_code();
+        $bind     = auth_login_otp_random_bind();
+        $ip_esc   = mysqli_real_escape_string($connection, auth_login_otp_client_ip());
+        $ua_esc   = mysqli_real_escape_string($connection, auth_login_otp_user_agent());
+        $bind_esc = mysqli_real_escape_string($connection, $bind);
+        $otp_esc  = mysqli_real_escape_string($connection, $otp_code);
+        $user_pk  = (int)$row['id'];
+        $ttl      = defined('AUTH_LOGIN_OTP_TTL_SECONDS') ? (int)AUTH_LOGIN_OTP_TTL_SECONDS : 600;
+        auth_login_otp_revoke_active($connection, 'student', $email_esc);
+        $ins = mysqli_query($connection,
+            "INSERT INTO login_otp_challenges
+             (channel, email, user_pk, otp_code, session_bind, expires_at, is_used, verify_attempts, max_verify_attempts, ip_request, user_agent, created_at)
+             VALUES
+             ('student', '$email_esc', $user_pk, '$otp_esc', '$bind_esc',
+              DATE_ADD(NOW(), INTERVAL $ttl SECOND),
+              0, 0, 5, '$ip_esc', '$ua_esc', NOW())"
+        );
+        if(!$ins){
+            echo json_encode(array('success'=>false,'message'=>'Could not create verification. Please try again.'));
+            exit;
+        }
+        $_SESSION['login_otp_pending'] = array('channel'=>'student','bind'=>$bind,'user_pk'=>$user_pk);
+        $to_email = $row['email'] ?: $email_raw;
+        auth_send_login_otp($to_email, $otp_code, 'Student Login');
+        echo json_encode(array('success'=>true,'auto_login'=>false,'otp_preview'=>$otp_code,'message'=>'OTP sent to your registered email. Valid for 10 minutes.'));
         exit;
     }
     $qi = mysqli_query($connection, "SELECT id FROM student_users WHERE LOWER(TRIM(email))='$email_esc' AND status=0 LIMIT 1");
@@ -5861,6 +5956,7 @@ if (!function_exists('crm_send_enquiry_flow_appointment_confirmation_email')) {
         if ($booker !== '') {
             $html .= '<p style="margin:0;font-size:12px;color:#94a3b8;">Arranged by ' . htmlspecialchars($booker, ENT_QUOTES, 'UTF-8') . '</p>';
         }
+        $html .= '<p style="margin:20px 8px 8px;text-align:center;"><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>';
         $html .= '</div><p style="margin:18px 8px 0;font-size:11px;line-height:1.5;color:#94a3b8;text-align:center;">You received this because an appointment was booked for you in our system. For questions, contact National College Australia using the same channel you used to reach us.</p></div>';
 
         $st_id_ctx = null;
@@ -6774,6 +6870,7 @@ if(@$_POST['formName']=='course_cancellation'){
             $mail_body .= "<b>Submission Date:</b> $submission_date<br><br>";
             $mail_body .= "Your cancellation request is being processed. You will be contacted shortly regarding the status of your application.<br><br>";
             $mail_body .= "If you have any questions, please contact Client Services.<br><br>";
+            $mail_body .= '<p><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>';
             $mail_body .= "Best regards,<br>National College Australia";
             
             send_mail($mail_to, $mail_subject, $mail_body, array('email_category' => 'course_cancellation_submit', 'meta' => array('ref' => $uniqueId)));
@@ -6838,6 +6935,7 @@ if(@$_POST['formName']=='course_extension'){
             $mail_body .= "Your extension request is being reviewed. You will be contacted shortly regarding the status of your application.<br><br>";
             $mail_body .= "<strong>Please note:</strong> Course extension rollover fees apply. Please refer to www.nationalcollege.edu.au for fee information.<br><br>";
             $mail_body .= "If you have any questions, please contact Client Services.<br><br>";
+            $mail_body .= '<p><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>';
             $mail_body .= "Best regards,<br>National College Australia";
             
             send_mail($mail_to, $mail_subject, $mail_body, array('email_category' => 'course_extension_submit', 'meta' => array('ref' => $uniqueId)));
@@ -7964,8 +8062,9 @@ if(@$_POST['formName']=='process_cancellation'){
         }
         
         $mail_body .= "If you have any questions, please contact Client Services.<br><br>";
+        $mail_body .= '<p><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>';
         $mail_body .= "Best regards,<br>National College Australia";
-        
+
         send_mail($mail_to, $mail_subject, $mail_body, array('email_category' => 'course_cancellation_update', 'meta' => array('cancellation_id' => $cancellation_id)));
         
         echo '1';
@@ -8038,8 +8137,9 @@ if(@$_POST['formName']=='process_extension'){
         }
         
         $mail_body .= "If you have any questions, please contact Client Services.<br><br>";
+        $mail_body .= '<p><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>';
         $mail_body .= "Best regards,<br>National College Australia";
-        
+
         send_mail($mail_to, $mail_subject, $mail_body, array('email_category' => 'course_extension_update', 'meta' => array('extension_id' => $extension_id)));
 
         echo '1';
@@ -8148,7 +8248,7 @@ if (@$_POST['action'] == 'raise_enrolment_query') {
 <p><strong>Subject:</strong> ' . htmlspecialchars(stripslashes($subject)) . '</p>
 <p><strong>Details:</strong><br>' . nl2br(htmlspecialchars(stripslashes($message))) . '</p>
 <p>Kindly log in to the <strong>Student Panel</strong> and review your enrolment details. If you have any questions or need to provide additional information, please contact us.</p>
-<br>
+<p style="margin:20px 0;"><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>
 <p>Regards,<br><strong>National College Australia</strong><br>RTO: 91000</p>
 ';
         send_mail($enrol_row['email_address'], $mail_subject, $mail_body);
@@ -8412,5 +8512,18 @@ if (@$_POST['formName'] === 'create_invoice') {
     exit;
 }
 // ─────────────────────────────────────────────────────────────────────────────
+
+// Update Course Fee
+if(@$_POST['formName'] == 'update_course_fee'){
+    ob_clean();
+    $course_id  = intval($_POST['course_id'] ?? 0);
+    $course_fee = floatval($_POST['course_fee'] ?? 0);
+    if($course_id <= 0){ echo '0'; exit; }
+    $result = mysqli_query($connection,
+        "UPDATE courses SET course_fee = $course_fee WHERE course_id = $course_id"
+    );
+    echo $result ? '1' : '0';
+    exit;
+}
 
 ?>

@@ -95,8 +95,10 @@ function google_calendar_exchange_code($connection, $code, $redirect_uri = '') {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
         CURLOPT_TIMEOUT        => 20,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0,
+        // CURLOPT_SSL_VERIFYPEER => false, // local dev only
+        // CURLOPT_SSL_VERIFYHOST => 0,    // local dev only
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
     ]);
     $response = curl_exec($ch);
     $code_http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -166,8 +168,10 @@ function google_calendar_get_valid_token($connection) {
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER     => ['Content-Type: application/x-www-form-urlencoded'],
         CURLOPT_TIMEOUT        => 20,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0,
+        // CURLOPT_SSL_VERIFYPEER => false, // local dev only
+        // CURLOPT_SSL_VERIFYHOST => 0,    // local dev only
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
     ]);
     $response = curl_exec($ch);
     curl_close($ch);
@@ -236,8 +240,10 @@ function google_calendar_create_event($connection, $title, $start_datetime, $end
         CURLOPT_POSTFIELDS     => $json,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 20,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => 0,
+        // CURLOPT_SSL_VERIFYPEER => false, // local dev only
+        // CURLOPT_SSL_VERIFYHOST => 0,    // local dev only
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HTTPHEADER     => [
             'Authorization: Bearer ' . $token,
             'Content-Type: application/json',

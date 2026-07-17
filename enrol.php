@@ -13,16 +13,16 @@ define('DB_USER', 'root');                // CRM database username
 define('DB_PASS', '');                    // CRM database password
 define('DB_NAME', 'auztraining');         // CRM database name
 define('SITE_NAME', 'National College Australia');
-define('FROM_EMAIL', 'noreply@yoursite.com');  // From address for confirmation email
+define('FROM_EMAIL', 'api@yocrazy.in');        // From address for confirmation email
 define('ADMIN_EMAIL', 'info@nca.edu.au');      // Optional: notify this email on new enquiry
-define('CRM_REGISTER_URL', 'https://your-crm-domain.com/student_register.php');  // Link shown after submit
-define('CRM_LOGIN_URL', 'https://your-crm-domain.com/student_login.php');
+define('CRM_REGISTER_URL', 'https://api.yocrazy.in/student_register.php');
+define('CRM_LOGIN_URL', 'https://api.yocrazy.in/student_login.php');
 // Mail: set to 'smtp' to use SMTP below; otherwise uses PHP mail()
-define('MAIL_METHOD', 'mail');
-define('SMTP_HOST', 'smtp.hostinger.com');
+define('MAIL_METHOD', 'smtp');
+define('SMTP_HOST', 'mail.yocrazy.in');
 define('SMTP_PORT', 465);
-define('SMTP_USER', '');
-define('SMTP_PASS', '');
+define('SMTP_USER', 'api@yocrazy.in');
+define('SMTP_PASS', 'ApAp5%Xu7=Njcr^~');
 define('SMTP_SECURE', 'ssl');
 // ============== END CONFIG ==============
 
@@ -73,7 +73,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $conn) {
 
             // Send confirmation email to applicant
             $subject = 'Your Enquiry – ' . SITE_NAME;
-            $body = "Thank you for your interest.<br><br>Your Enquiry ID: <strong>$enquiry_id</strong> (keep this for reference).<br><br><strong>Next step:</strong> Register or log in to complete your full enrolment application and submit all form details.<br><br>Register: " . CRM_REGISTER_URL . "<br>Log in: " . CRM_LOGIN_URL;
+            $body = "Thank you for your interest.<br><br>Your Enquiry ID: <strong>$enquiry_id</strong> (keep this for reference).<br><br><strong>Next step:</strong> Register or log in to complete your full enrolment application and submit all form details.<br><br>Register: <a href=\"" . CRM_REGISTER_URL . "\">" . CRM_REGISTER_URL . "</a><br><br>"
+                  . '<p style="margin:20px 0;"><a href="' . CRM_LOGIN_URL . '" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>';
             enrol_send_mail($emailAddress, $subject, $body, array('email_category' => 'public_enquiry_form', 'st_enquiry_id' => $enquiry_id, 'st_id' => $lastId, 'meta' => array('recipient_role' => 'applicant')));
 
             // Optional: notify admin

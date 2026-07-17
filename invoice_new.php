@@ -46,7 +46,7 @@ $courses_arr = json_decode($r['courses'] ?? '[]', true) ?: [];
 $course_rows = [];
 if (!empty($courses_arr)) {
     $in = implode(',', array_map('intval', $courses_arr));
-    $cr = mysqli_query($connection, "SELECT course_id, course_sname, course_name FROM courses WHERE course_id IN ($in)");
+    $cr = mysqli_query($connection, "SELECT course_id, course_sname, course_name, IFNULL(course_fee,0) AS course_fee FROM courses WHERE course_id IN ($in)");
     while ($c = mysqli_fetch_assoc($cr)) $course_rows[] = $c;
 }
 ?>
@@ -240,6 +240,29 @@ if (!empty($courses_arr)) {
 
                     </div>
 
+                    <!-- Course Fee -->
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-body">
+                                <div class="row align-items-center g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label fw-semibold">Course Fee (AUD)</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">$</span>
+                                            <input type="number" id="course_fee_display" class="form-control"
+                                                   value="<?php
+                                                       $total_fee = array_sum(array_column($course_rows, 'course_fee'));
+                                                       echo number_format($total_fee, 2, '.', '');
+                                                   ?>"
+                                                   step="0.01" min="0" readonly>
+                                        </div>
+                                        <div class="form-text text-muted">Total fee for all enrolled courses</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Installments form -->
                     <div class="col-12">
                         <div class="card">
@@ -267,6 +290,7 @@ if (!empty($courses_arr)) {
                                                     <th style="min-width:110px">Tax Amount</th>
                                                     <th style="min-width:130px">Issue Date <span class="text-danger">*</span></th>
                                                     <th style="min-width:130px">Due Date <span class="text-danger">*</span></th>
+                                                    <th style="min-width:160px">Additional Note</th>
                                                     <th style="width:46px"></th>
                                                 </tr>
                                             </thead>
@@ -278,18 +302,14 @@ if (!empty($courses_arr)) {
                                                     <td colspan="4" class="text-end">Totals</td>
                                                     <td id="total-amount">$0.00</td>
                                                     <td id="total-gst">$0.00</td>
-                                                    <td colspan="3"></td>
+                                                    <td colspan="4"></td>
                                                 </tr>
                                             </tfoot>
                                         </table>
-                                        <div id="amount-limit-alert" class="alert alert-danger d-none mt-2 mb-0 py-2">
-                                            <i class="ti ti-alert-circle me-1"></i>
-                                            Total installment amount (excl. tax) cannot exceed <strong>$1,500.00</strong>.
-                                            Current total: <strong id="amount-limit-current"></strong>
-                                        </div>
                                         <div class="text-muted mt-1" style="font-size:0.8rem;">
-                                            <i class="ti ti-info-circle me-1"></i>Maximum total amount (excl. tax): <strong>$1,500.00</strong>
+                                            <i class="ti ti-info-circle me-1"></i>Maximum amount per installment (excl. tax): <strong>$1,500.00</strong>
                                         </div>
+                                        <div id="fee-match-msg" class="mt-2"></div>
                                     </div>
 
                                     <div class="mt-3 d-flex justify-content-end">
@@ -352,10 +372,11 @@ function addRow() {
         <td><select class="form-control form-control-sm" name="installments[${idx}][invoice_type]" required>${typeOpts}</select></td>
         <td><select class="form-control form-control-sm" name="installments[${idx}][funding_type]" required>${fundOpts}</select></td>
         <td><select class="form-control form-control-sm" name="installments[${idx}][currency]">${currOpts}</select></td>
-        <td><input type="number" class="form-control form-control-sm amount-input" name="installments[${idx}][amount]" placeholder="0.00" step="0.01" min="0" required oninput="recalcTotals()"></td>
+        <td><input type="number" class="form-control form-control-sm amount-input" name="installments[${idx}][amount]" placeholder="0.00" step="0.01" min="0" max="1500" required oninput="recalcTotals()"></td>
         <td><input type="number" class="form-control form-control-sm gst-input"    name="installments[${idx}][gst_amount]" placeholder="0.00" step="0.01" min="0" oninput="recalcTotals()"></td>
         <td><input type="date"   class="form-control form-control-sm" name="installments[${idx}][issue_date]" required></td>
         <td><input type="date"   class="form-control form-control-sm" name="installments[${idx}][due_date]"   required></td>
+        <td><textarea class="form-control form-control-sm" name="installments[${idx}][additional_note]" rows="2" placeholder="Optional note…" style="resize:vertical;min-height:58px;"></textarea></td>
         <td class="text-center">
             <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(${idx})" title="Remove">
                 <i class="ti ti-trash"></i>
@@ -373,28 +394,51 @@ function removeRow(idx) {
     if (document.getElementById('installment-body').children.length === 0) rowCount = 0;
 }
 
-const AMOUNT_LIMIT = 1500;
+const INSTALLMENT_LIMIT = 1500;
 
 function recalcTotals() {
     let sumAmt = 0, sumGst = 0;
-    document.querySelectorAll('.amount-input').forEach(el => sumAmt += parseFloat(el.value) || 0);
-    document.querySelectorAll('.gst-input').forEach(el  => sumGst += parseFloat(el.value) || 0);
+    document.querySelectorAll('.amount-input').forEach(el => {
+        const val = parseFloat(el.value) || 0;
+        sumAmt += val;
+        if (val > INSTALLMENT_LIMIT) {
+            el.classList.add('is-invalid');
+            let err = el.parentElement.querySelector('.amt-limit-err');
+            if (!err) {
+                err = document.createElement('div');
+                err.className = 'invalid-feedback amt-limit-err';
+                err.textContent = 'Max $1,500.00 per installment.';
+                el.parentElement.appendChild(err);
+            }
+        } else {
+            el.classList.remove('is-invalid');
+            const err = el.parentElement.querySelector('.amt-limit-err');
+            if (err) err.remove();
+        }
+    });
+    document.querySelectorAll('.gst-input').forEach(el => sumGst += parseFloat(el.value) || 0);
 
-    const amtEl    = document.getElementById('total-amount');
-    const alertEl  = document.getElementById('amount-limit-alert');
-    const curEl    = document.getElementById('amount-limit-current');
-    const exceeded = sumAmt > AMOUNT_LIMIT;
+    document.getElementById('total-amount').textContent = '$' + sumAmt.toFixed(2);
+    document.getElementById('total-gst').textContent    = '$' + sumGst.toFixed(2);
 
-    amtEl.textContent    = '$' + sumAmt.toFixed(2);
-    amtEl.style.color    = exceeded ? '#dc3545' : '';
-    amtEl.style.fontWeight = exceeded ? '700' : '';
-    document.getElementById('total-gst').textContent = '$' + sumGst.toFixed(2);
-
-    if (exceeded) {
-        curEl.textContent = '$' + sumAmt.toFixed(2);
-        alertEl.classList.remove('d-none');
+    // Compare total installments against course fee
+    const courseFee = parseFloat(document.getElementById('course_fee_display').value) || 0;
+    const feeMsg    = document.getElementById('fee-match-msg');
+    if (courseFee > 0) {
+        const diff = Math.abs(sumAmt - courseFee);
+        if (diff < 0.01) {
+            feeMsg.className = 'mt-2 text-success fw-semibold';
+            feeMsg.textContent = '✓ Total installments match the course fee ($' + courseFee.toFixed(2) + ').';
+        } else if (sumAmt < courseFee) {
+            feeMsg.className = 'mt-2 text-warning fw-semibold';
+            feeMsg.textContent = '⚠ Total installments $' + sumAmt.toFixed(2) + ' are less than the course fee $' + courseFee.toFixed(2) + ' (remaining: $' + (courseFee - sumAmt).toFixed(2) + ').';
+        } else {
+            feeMsg.className = 'mt-2 text-danger fw-semibold';
+            feeMsg.textContent = '✗ Total installments $' + sumAmt.toFixed(2) + ' exceed the course fee $' + courseFee.toFixed(2) + ' (over by: $' + (sumAmt - courseFee).toFixed(2) + ').';
+        }
     } else {
-        alertEl.classList.add('d-none');
+        feeMsg.className = '';
+        feeMsg.textContent = '';
     }
 }
 
@@ -406,13 +450,23 @@ function submitInvoice() {
         return;
     }
 
-    let sumAmt = 0;
-    tbody.querySelectorAll('.amount-input').forEach(el => sumAmt += parseFloat(el.value) || 0);
-    if (sumAmt > AMOUNT_LIMIT) {
-        document.getElementById('amount-limit-alert').classList.remove('d-none');
-        document.getElementById('amount-limit-current').textContent = '$' + sumAmt.toFixed(2);
-        document.getElementById('total-amount').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    let limitExceeded = false;
+    tbody.querySelectorAll('.amount-input').forEach(el => {
+        if ((parseFloat(el.value) || 0) > INSTALLMENT_LIMIT) limitExceeded = true;
+    });
+    if (limitExceeded) {
+        alert('One or more installment amounts exceed $1,500.00. Please correct them before submitting.');
         return;
+    }
+
+    const courseFee  = parseFloat(document.getElementById('course_fee_display').value) || 0;
+    if (courseFee > 0) {
+        let sumAmt = 0;
+        tbody.querySelectorAll('.amount-input').forEach(el => sumAmt += parseFloat(el.value) || 0);
+        if (sumAmt > courseFee + 0.009) {
+            alert('Total installments ($' + sumAmt.toFixed(2) + ') cannot exceed the course fee ($' + courseFee.toFixed(2) + ').');
+            return;
+        }
     }
 
     let valid = true;
@@ -433,8 +487,9 @@ function submitInvoice() {
             currency:     get('currency'),
             amount:       get('amount'),
             gst_amount:   get('gst_amount'),
-            issue_date:   get('issue_date'),
-            due_date:     get('due_date'),
+            issue_date:      get('issue_date'),
+            due_date:        get('due_date'),
+            additional_note: (tr.querySelector(`[name*="additional_note"]`) || {}).value || '',
         });
     });
 

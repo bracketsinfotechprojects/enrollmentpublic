@@ -52,6 +52,15 @@
                                                 </div>
                                                 <div class="col-md-6">
                                                     <div class="mb-3">
+                                                        <label class="form-label" for="dob">Date of Birth</label>
+                                                        <input type="date" class="form-control" id="dob" value="<?php echo !empty($queryRes['st_dob']) ? date('Y-m-d', strtotime($queryRes['st_dob'])) : ''; ?>">
+                                                        <div class="error-feedback" id="dob_error" style="display:none;">
+                                                            Student must be at least 18 years old.
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
                                                         <label class="form-label" for="enquiry_for">Enquiring For<span class="asterisk">*</span></label>
                                                         <select name="enquiry_for" class="form-select" id="enquiry_for">
                                                         <?php  
@@ -377,6 +386,18 @@
                                                             </h2>                                                                
                                                     <div id="collapseTwo" class="accordion-collapse collapse show" aria-labelledby="headingTwo" data-bs-parent="#accordionExample">
                                                         <div class="accordion-body">
+                                                            <!-- Map Address -->
+                                                            <div class="row mb-2">
+                                                                <div class="col-12">
+                                                                    <label class="form-label">Map Address</label>
+                                                                    <div class="input-group position-relative">
+                                                                        <input type="text" class="form-control" id="eq_map_address_input" placeholder="Search address from map…" autocomplete="off" value="<?php echo htmlspecialchars($queryRes['map_address'] ?? ''); ?>">
+                                                                        <button class="btn btn-outline-primary" type="button" onclick="eqSearchMapAddress()"><i class="ti ti-search me-1"></i>Search</button>
+                                                                        <button class="btn btn-outline-secondary" type="button" onclick="eqOpenMapModal()"><i class="ti ti-map-pin me-1"></i>Map</button>
+                                                                        <ul id="eq-map-inline-results" style="display:none;"></ul>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
                                                             <div class="row">
                                                                 <div class="col-md-6">
                                                                         <div class="mb-3">

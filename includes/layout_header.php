@@ -16,20 +16,21 @@ $user = currentUser();
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #0f1117;
-  --surface: #181b23;
-  --surface2: #1e2230;
-  --border: #2a2f3e;
-  --border2: #343a4d;
-  --accent: #4f6ef7;
-  --accent2: #7c3aed;
-  --accent-glow: rgba(79,110,247,0.18);
+  --bg: #0d1214;
+  --surface: #141c1c;
+  --surface2: #1a2424;
+  --border: #243030;
+  --border2: #2e3d3d;
+  --accent: #3A9898;
+  --accent2: #2C7878;
+  --accent-glow: rgba(58,152,152,0.18);
+  --accent-light: #4DB5B5;
   --green: #22c55e;
   --red: #ef4444;
   --yellow: #f59e0b;
-  --text: #e8eaf0;
-  --text2: #9ba3b8;
-  --text3: #5c6480;
+  --text: #e4eaea;
+  --text2: #8fb5b5;
+  --text3: #4a7070;
   --radius: 10px;
   --radius-sm: 6px;
   --shadow: 0 4px 24px rgba(0,0,0,0.35);
@@ -78,7 +79,7 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(-
 /* Buttons */
 .btn{display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border:none;border-radius:var(--radius-sm);font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s;text-decoration:none;white-space:nowrap}
 .btn-primary{background:var(--accent);color:#fff}
-.btn-primary:hover{background:#3d5bf0;transform:translateY(-1px);box-shadow:0 4px 16px rgba(79,110,247,.4)}
+.btn-primary:hover{background:var(--accent2);transform:translateY(-1px);box-shadow:0 4px 16px rgba(58,152,152,.4)}
 .btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border2)}
 .btn-secondary:hover{background:var(--border);color:var(--text)}
 .btn-danger{background:var(--red);color:#fff}
@@ -135,7 +136,7 @@ textarea.form-control{resize:vertical;min-height:90px}
 .alert{padding:12px 16px;border-radius:var(--radius-sm);font-size:13.5px;display:flex;align-items:flex-start;gap:10px;margin-bottom:16px}
 .alert-success{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.25);color:#86efac}
 .alert-error{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25);color:#fca5a5}
-.alert-info{background:rgba(79,110,247,.1);border:1px solid rgba(79,110,247,.25);color:#a5b4fc}
+.alert-info{background:rgba(58,152,152,.1);border:1px solid rgba(58,152,152,.25);color:#7dd3d3}
 
 /* Misc */
 .empty-state{text-align:center;padding:60px 20px;color:var(--text3)}

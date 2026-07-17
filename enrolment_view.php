@@ -85,26 +85,41 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
     <link rel="shortcut icon" href="assets/images/favicon.ico">
     <?php include('includes/app_includes.php'); ?>
     <style>
-        .section-header {
-            background-color: #d4edda;
-            font-weight: 700;
-            font-size: 0.92rem;
-            padding: 7px 12px;
-            border: 1px solid #aed4b5;
-            margin-bottom: 0;
+        .nca-form-wrap {
+            background: #fff;
+            border: 2px solid #c00;
+            padding: 20px 24px 20px;
+            margin-bottom: 20px;
         }
-        .section-body {
-            border: 1px solid #aed4b5;
+        .nca-title h2 { font-size: 1.9rem; font-weight: 900; letter-spacing: 1px; color: #000; margin: 0; }
+        .nca-title .qual-row {
+            display: flex; align-items: stretch; gap: 0;
+            border: 1.5px solid #c00; margin-top: 10px; background: #fff;
+        }
+        .nca-title .qual-label { background: #c00; color: #fff; font-weight: 700; font-size: .82rem; padding: 6px 10px; white-space: nowrap; display: flex; align-items: center; }
+        .nca-title .qual-value { flex: 1; padding: 6px 10px; font-size: .9rem; color: #111; }
+        .nca-title .meta-row { font-size: .72rem; color: #666; border-top: 1px solid #eee; padding-top: 6px; margin-top: 8px; }
+        .sec-header {
+            background: #c00;
+            color: #fff;
+            font-weight: 700;
+            font-size: .85rem;
+            padding: 6px 12px;
+            letter-spacing: .5px;
+            margin: 0;
+        }
+        .sec-body {
+            border: 1.5px solid #c00;
             border-top: none;
             padding: 14px 16px;
-            margin-bottom: 18px;
             background: #fff;
+            margin-bottom: 18px;
         }
         .field-label { font-size: 0.78rem; color: #6c757d; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 2px; }
         .field-value { font-size: 0.92rem; color: #212529; }
         .office-box { border: 2px solid #c00; padding: 0; margin-bottom: 18px; }
-        .office-box .section-header { background-color: #f8d7da; border-color: #c00; color: #c00; }
-        .office-box .section-body { border-color: #c00; }
+        .office-header { background: #f8d7da; color: #c00; font-weight: 700; font-size: .85rem; padding: 6px 12px; border-bottom: 1.5px solid #c00; margin: 0; }
+        .office-body { padding: 14px 16px; }
         @media print { .no-print { display: none !important; } }
     </style>
 </head>
@@ -129,6 +144,9 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                                 <button onclick="window.print()" class="btn btn-outline-primary btn-sm no-print">
                                     <i class="ti ti-printer me-1"></i>Print
                                 </button>
+                                <a href="enrolment_download_pdf.php?id=<?php echo $id; ?>" class="btn btn-outline-danger btn-sm no-print">
+                                    <i class="ti ti-file-type-pdf me-1"></i>Download PDF
+                                </a>
                                 <ol class="breadcrumb m-0 ms-2">
                                     <li class="breadcrumb-item"><a href="dashboard.php">Dashboard</a></li>
                                     <li class="breadcrumb-item"><a href="enrolment_list.php">Enrolment List</a></li>
@@ -139,35 +157,46 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                     </div>
                 </div>
 
-                <!-- Header card -->
-                <div class="card mb-3">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                            <div>
-                                <h5 class="fw-bold mb-1">
-                                    <?php echo val(trim($r['given_name'] . ' ' . $r['surname'])); ?>
-                                </h5>
-                                <p class="mb-1 text-muted">
-                                    <strong>Student ID:</strong>
-                                    <span class="badge bg-primary fs-12"><?php echo val($r['office_student_id']); ?></span>
-                                </p>
-                                <?php if ($r['enquiry_id']): ?>
-                                <p class="mb-1 text-muted"><strong>Enquiry ID:</strong> <?php echo val($r['enquiry_id']); ?></p>
-                                <?php endif; ?>
-                                <p class="mb-0 text-muted" style="font-size:0.82rem;">
-                                    Submitted by <strong><?php echo val($r['username']); ?></strong>
-                                    <span class="badge bg-secondary"><?php echo val($r['user_type']); ?></span>
-                                    &nbsp;on <?php echo date('d M Y, h:i A', strtotime($r['created_at'])); ?>
-                                </p>
-                            </div>
-                            <img src="assets/images/logo-dark.webp" alt="NCA" height="55" onerror="this.style.display='none'">
-                        </div>
+                <!-- NCA Form Wrap -->
+                <div class="nca-form-wrap">
+
+                <!-- Form Header -->
+                <div class="nca-title mb-0">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                        <h2>ENROLMENT FORM</h2>
+                        <img src="assets/images/logo-dark-flat.jpg" alt="NCA" height="52" onerror="this.src='assets/images/logo-dark.webp';this.onerror=null;">
+                    </div>
+                    <div class="qual-row mt-2">
+                        <span class="qual-label">Qualification Code &amp; Title:</span>
+                        <span class="qual-value"><?php
+                            $qual_display = val($r['qualification_code_title'], '');
+                            if ($qual_display === '' && $courses_label !== '—') {
+                                $qual_display = strip_tags(str_replace('<br>', ' | ', $courses_label));
+                            }
+                            echo $qual_display ?: '—';
+                        ?></span>
+                    </div>
+                    <div class="meta-row d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span>National College Australia_RTO:91000 &nbsp;|&nbsp; Enrolment Form_V1.0_August 2025</span>
+                        <span>
+                            <?php if ($r['office_student_id']): ?>
+                                Student ID: <strong><?php echo val($r['office_student_id']); ?></strong>
+                            <?php endif; ?>
+                            <?php if ($r['enquiry_id']): ?>
+                                &nbsp;|&nbsp; Enquiry: <strong><?php echo val($r['enquiry_id']); ?></strong>
+                            <?php endif; ?>
+                            &nbsp;|&nbsp; By <strong><?php echo val($r['username']); ?></strong>
+                            <?php if ($r['user_type']): ?>
+                                <span class="badge bg-secondary ms-1" style="font-size:.65rem;"><?php echo val($r['user_type']); ?></span>
+                            <?php endif; ?>
+                            &nbsp;on <?php echo date('d M Y, h:i A', strtotime($r['created_at'])); ?>
+                        </span>
                     </div>
                 </div>
 
                 <!-- STUDENT DETAILS -->
-                <div class="section-header">STUDENT DETAILS</div>
-                <div class="section-body">
+                <div class="sec-header mt-3">STUDENT DETAILS</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-4">
                             <div class="field-label">USI</div>
@@ -201,8 +230,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- ADDRESS DETAILS -->
-                <div class="section-header">ADDRESS DETAILS</div>
-                <div class="section-body">
+                <div class="sec-header">ADDRESS DETAILS</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-5">
                             <div class="field-label">Street Address</div>
@@ -265,8 +294,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- LANGUAGE & CULTURAL DIVERSITY -->
-                <div class="section-header">LANGUAGE AND CULTURAL DIVERSITY</div>
-                <div class="section-body">
+                <div class="sec-header">LANGUAGE AND CULTURAL DIVERSITY</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-4">
                             <div class="field-label">Country of Birth</div>
@@ -294,8 +323,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- DISABILITY -->
-                <div class="section-header">DISABILITY</div>
-                <div class="section-body">
+                <div class="sec-header">DISABILITY</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-4">
                             <div class="field-label">Has Disability / Impairment</div>
@@ -317,8 +346,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- EDUCATION & TRAINING -->
-                <div class="section-header">EDUCATION AND TRAINING DETAILS</div>
-                <div class="section-body">
+                <div class="sec-header">EDUCATION AND TRAINING DETAILS</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-5">
                             <div class="field-label">Highest School Level Completed</div>
@@ -344,8 +373,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- QUALIFICATIONS -->
-                <div class="section-header">QUALIFICATIONS COMPLETED</div>
-                <div class="section-body">
+                <div class="sec-header">QUALIFICATIONS COMPLETED</div>
+                <div class="sec-body">
                     <div class="row g-2 mb-2">
                         <?php
                         $quals = [
@@ -370,8 +399,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- EMPLOYMENT -->
-                <div class="section-header">EMPLOYMENT DETAILS</div>
-                <div class="section-body">
+                <div class="sec-header">EMPLOYMENT DETAILS</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-6">
                             <div class="field-label">Employment Status</div>
@@ -385,8 +414,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- REASON FOR ENROLLING -->
-                <div class="section-header">REASON FOR ENROLLING</div>
-                <div class="section-body">
+                <div class="sec-header">REASON FOR ENROLLING</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-6">
                             <div class="field-label">Main Reason</div>
@@ -410,8 +439,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- ADDITIONAL INFORMATION -->
-                <div class="section-header">ADDITIONAL INFORMATION</div>
-                <div class="section-body">
+                <div class="sec-header">ADDITIONAL INFORMATION</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-3">
                             <div class="field-label">Computer & Internet Access</div>
@@ -438,8 +467,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- DECLARATIONS -->
-                <div class="section-header">DECLARATIONS</div>
-                <div class="section-body">
+                <div class="sec-header">DECLARATIONS</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-4">
                             <div class="field-label">USI Declaration</div>
@@ -458,8 +487,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
 
                 <!-- OFFICE USE ONLY -->
                 <div class="office-box mb-3">
-                    <div class="section-header" style="background:#f8d7da;border-color:#c00;color:#c00;">OFFICE USE ONLY</div>
-                    <div class="section-body" style="border-color:#c00;">
+                    <div class="office-header">OFFICE USE ONLY</div>
+                    <div class="office-body">
                         <div class="row g-3 mb-3">
                             <div class="col-md-3">
                                 <div class="field-label">Student ID #</div>
@@ -486,8 +515,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- CANDIDATE DECLARATION -->
-                <div class="section-header">CANDIDATE DECLARATION</div>
-                <div class="section-body">
+                <div class="sec-header">CANDIDATE DECLARATION</div>
+                <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-4">
                             <div class="field-label">Declaration Agreed</div>
@@ -523,8 +552,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
 
                 <!-- UPLOADED DOCUMENTS -->
                 <?php if (!empty($photos)): ?>
-                <div class="section-header">UPLOADED DOCUMENTS</div>
-                <div class="section-body">
+                <div class="sec-header">UPLOADED DOCUMENTS</div>
+                <div class="sec-body">
                     <div class="d-flex flex-wrap gap-3">
                         <?php foreach ($photos as $photo):
                             $is_obj   = is_array($photo);
@@ -566,6 +595,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                     </div>
                 </div>
                 <?php endif; ?>
+
+                </div><!-- /nca-form-wrap -->
 
                 <!-- Action buttons -->
                 <div class="mb-4 no-print d-flex gap-2 align-items-center flex-wrap">
@@ -767,7 +798,44 @@ $(function(){
     $('#photoLightboxModal').on('hidden.bs.modal', function(){
         $('#photoLightboxTitle').text('');
     });
+
+    <?php if (($r['cred_tansf'] ?? 0) == 1): ?>
+    // Auto-show CT/RPL notice if student applied
+    $(document).ready(function() {
+        var ctModal = new bootstrap.Modal(document.getElementById('ctRplModal'));
+        ctModal.show();
+    });
+    <?php endif; ?>
 });
 </script>
+
+<!-- CT / RPL Notice Modal -->
+<div class="modal fade" id="ctRplModal" tabindex="-1" aria-labelledby="ctRplModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-warning-subtle">
+                <h5 class="modal-title" id="ctRplModalLabel">
+                    <i class="ti ti-file-certificate me-2 text-warning"></i>Credit Transfer / RPL Application
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex align-items-start gap-3">
+                    <i class="ti ti-alert-circle text-warning fs-3 mt-1"></i>
+                    <div>
+                        <p class="mb-2 fw-semibold">This student wants to apply for Credit Transfer (CT) / Recognise Prior Learning (RPL).</p>
+                        <p class="mb-0 text-muted small">Please ensure the student completes the additional CT/RPL application form with full details before proceeding with enrolment.</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-warning" data-bs-dismiss="modal">
+                    <i class="ti ti-check me-1"></i>Acknowledged
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 </body>
 </html>

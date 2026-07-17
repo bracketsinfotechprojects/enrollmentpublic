@@ -1,4 +1,4 @@
-<?php session_start(); ?>
+<?php if (session_status() === PHP_SESSION_NONE) { session_start(); } ?>
 <?php 
 $CRM_ASSET_BASE = 'crm/html/template/assets';
 $is_student_sidebar = (isset($_SESSION['user_type']) && ($_SESSION['user_type'] === 0 || $_SESSION['user_type'] === 'student'));
@@ -10,9 +10,9 @@ $current_page = $current_page_raw !== '' ? preg_replace('/\.php$/i', '', $curren
 $current_query = $_GET ?? array();
 
 $enquiries_pages    = array('student_enquiry', 'view_enquiries', 'enquiry_reports');
-$enrolment_pages    = array('enrolment', 'enrolment_online', 'student_enrolment_form', 'enrolment_form_new', 'enrolment_list', 'enrolment_status');
+$enrolment_pages    = array('enrolment', 'enrolment_online', 'student_enrolment_form', 'enrolment_form_new', 'enrolment_list', 'enrolment_status', 'enrolment_new', 'latest_enrolment');
 $appointments_pages = array('appointment_booking', 'appointment_blocks', 'appointment_calendar', 'appointment_reports');
-$course_forms_pages = array('course_cancellations_list', 'course_extensions_list');
+$course_forms_pages = array('course_cancellations_list', 'course_extensions_list', 'course_list');
 $invoices_pages         = array('invoices_list', 'invoices_create', 'invoice_track');
 $student_invoice_pages  = array('student_invoice', 'student_invoice_view');
 $assessment_pages       = array('assessment_list', 'assessment_result', 'assessment_new');
@@ -99,10 +99,13 @@ if ($is_student_sidebar && isset($_SESSION['user_id']) && $_SESSION['user_id'] !
                                 <li class="submenu">
                                     <a href="javascript:void(0);" class="<?php echo $is_enrolment_active ? 'active' : ''; ?>"><i class="ti ti-user-plus"></i><span>Enrolment</span><span class="menu-arrow"></span></a>
                                     <ul>
+                                        <!-- <li><a href="enrolment_new.php" class="<?//php echo $current_page === 'enrolment_new' ? 'active' : ''; ?>">Enrolment New</a></li> -->
+                                        
                                         <li><a href="enrolment.php" class="<?php echo $current_page === 'enrolment' ? 'active' : ''; ?>">Enrolment (Legacy)</a></li>
                                         <li><a href="enrolment_online.php" class="<?php echo $current_page === 'enrolment_online' ? 'active' : ''; ?>">Enrolment Form (Online)</a></li>
                                         <li><a href="enrolment_form_new.php" class="<?php echo $current_page === 'enrolment_form_new' ? 'active' : ''; ?>">Enrolment Form New</a></li>
                                         <li><a href="enrolment_list.php" class="<?php echo $current_page === 'enrolment_list' ? 'active' : ''; ?>">Enrolment List</a></li>
+                                        <li><a href="latest_enrolment.php" class="<?php echo $current_page === 'latest_enrolment' ? 'active' : ''; ?>">Latest Enrolment</a></li>
                                     </ul>
                                 </li>
                                 <?php } ?>
@@ -177,6 +180,7 @@ if ($is_student_sidebar && isset($_SESSION['user_id']) && $_SESSION['user_id'] !
                                 <li class="submenu">
                                     <a href="javascript:void(0);" class="<?php echo $is_course_forms_active ? 'active' : ''; ?>"><i class="ti ti-file-off"></i><span>Course Forms</span><span class="menu-arrow"></span></a>
                                     <ul>
+                                        <li><a href="course_list.php" class="<?php echo $current_page === 'course_list' ? 'active' : ''; ?>">Course List</a></li>
                                         <li><a href="course_cancellations_list.php" class="<?php echo $current_page === 'course_cancellations_list' ? 'active' : ''; ?>">Course Cancellations</a></li>
                                         <li><a href="course_extensions_list.php" class="<?php echo $current_page === 'course_extensions_list' ? 'active' : ''; ?>">Course Extensions</a></li>
                                     </ul>

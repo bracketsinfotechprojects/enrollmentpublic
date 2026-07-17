@@ -66,8 +66,29 @@
                         $('.visa_note').show();
                     }else{
                         $('.visa_note').hide();
-                    }                 
+                    }
                 })
+
+                $('#dob').on('change', function(){
+                    var val = $(this).val();
+                    if (val === '') {
+                        $(this).removeClass('invalid-div');
+                        $('#dob_error').hide();
+                        return;
+                    }
+                    var today = new Date();
+                    var birth = new Date(val);
+                    var age = today.getFullYear() - birth.getFullYear();
+                    var mo = today.getMonth() - birth.getMonth();
+                    if (mo < 0 || (mo === 0 && today.getDate() < birth.getDate())) age--;
+                    if (age < 18) {
+                        $(this).addClass('invalid-div').removeClass('valid-div');
+                        $('#dob_error').show();
+                    } else {
+                        $(this).removeClass('invalid-div').addClass('valid-div');
+                        $('#dob_error').hide();
+                    }
+                });
               /*  $('#hear_about').on("change",function(){
                     var value=$(this).val();                    
                     if( value.includes('9') ){
@@ -195,6 +216,17 @@
 
                 var reg_grp_names=$('#reg_grp_names').val();
 
+                var dob = $('#dob').val();
+                var dobInvalid = false;
+                if (dob !== '') {
+                    var today = new Date();
+                    var birth = new Date(dob);
+                    var age = today.getFullYear() - birth.getFullYear();
+                    var mo = today.getMonth() - birth.getMonth();
+                    if (mo < 0 || (mo === 0 && today.getDate() < birth.getDate())) age--;
+                    dobInvalid = age < 18;
+                }
+
                 if(visaStatus==7 && visaNote=='' ){
                     visaNoteStatus=1;
                 }else{
@@ -226,7 +258,7 @@
                     var phoneChecks=0;
                 }
 
-                if(studentName==''|| phoneChecks==1 ||emailAddress==''|| (emailAddress!='' && !emailAddress.match(emailregexp)==true ) ||courses.length==0|| enquiryDate=='' || refer_select_error==0 || surname=='' || enquiryFor==''|| postCode=='' || visit_before=='' || memberName=='' || visaNoteStatus==1 || staffSourceInvalid){
+                if(studentName==''|| phoneChecks==1 ||emailAddress==''|| (emailAddress!='' && !emailAddress.match(emailregexp)==true ) ||courses.length==0|| enquiryDate=='' || refer_select_error==0 || surname=='' || enquiryFor==''|| postCode=='' || visit_before=='' || memberName=='' || visaNoteStatus==1 || staffSourceInvalid || dobInvalid){
 
                     if(refer_select_error==0){
                         if(refer_select==0){
@@ -343,6 +375,15 @@
                         $('#surname').closest('div').find('.error-feedback').hide();
                     }
 
+                    if(dobInvalid){
+                        $('#dob').addClass('invalid-div');
+                        $('#dob').removeClass('valid-div');
+                        $('#dob_error').show();
+                    }else{
+                        $('#dob').removeClass('invalid-div');
+                        $('#dob_error').hide();
+                    }
+
                     if(enquiryFor==''){
                         $('#enquiry_for').addClass('invalid-div');
                         $('#enquiry_for').removeClass('valid-div');
@@ -392,6 +433,8 @@
                     // }
 
                 }else{
+                    $('#dob').removeClass('invalid-div');
+                    $('#dob_error').hide();
                     var checkId=$("#check_update").val();
                     var forms=true;
                     var appointForm=true;
@@ -423,7 +466,7 @@
                     courses=courses.filter(item => item !== '0');
                     remarks=remarks.filter(item => item !== '0');
                     
-                    details={formName:'student_enquiry',studentName:studentName,contactName:contactName,emailAddress:emailAddress,courses:courses,payment:payment,checkId:checkId,visaStatus:visaStatus,surname:surname,enquiryDate:enquiryDate,suburb:suburb,stuState:stuState,postCode:postCode,visit_before:visit_before,hear_about:hear_about,hearedby:hearedby,memberName:memberName,plan_to_start_date:plan_to_start_date,refer_select:refer_select,referer_name:referer_name,refer_alumni:refer_alumni,visaNote:visaNote,prefComment:prefComment,student_user_id:$('#student_user_id').val(),comments:comments,appointment_booked:appointment_booked,visaCondition:visaCondition,remarks:remarks,reg_grp_names:reg_grp_names,streetDetails:streetDetails,enquiryFor:enquiryFor,courseType:courseType,shore:shore,ethnicity:ethnicity,enquiry_source:$('#enquiry_source').val()||0,location:($('#location').val()||'').trim(),enquiry_college:($('#enquiry_college').length ? $('#enquiry_college').val() : 0)||0,rpl_arrays:JSON.stringify(rpl_array),short_grps:JSON.stringify(short_grp),slot_books:JSON.stringify(slot_book),admin_id:"<?php echo $_SESSION['user_id']; ?>",formId:<?php echo $form_id; ?>,rpl_status:'<?php echo $rpl_status; ?>',short_grp_status:'<?php echo $short_grp_status; ?>',reg_grp_status:'<?php echo $reg_grp_status; ?>',slot_book_status:'<?php echo $slot_book_status; ?>'};
+                    details={formName:'student_enquiry',studentName:studentName,contactName:contactName,emailAddress:emailAddress,dob:$('#dob').val(),map_address:$('#eq_map_address_input').val().trim(),courses:courses,payment:payment,checkId:checkId,visaStatus:visaStatus,surname:surname,enquiryDate:enquiryDate,suburb:suburb,stuState:stuState,postCode:postCode,visit_before:visit_before,hear_about:hear_about,hearedby:hearedby,memberName:memberName,plan_to_start_date:plan_to_start_date,refer_select:refer_select,referer_name:referer_name,refer_alumni:refer_alumni,visaNote:visaNote,prefComment:prefComment,student_user_id:$('#student_user_id').val(),comments:comments,appointment_booked:appointment_booked,visaCondition:visaCondition,remarks:remarks,reg_grp_names:reg_grp_names,streetDetails:streetDetails,enquiryFor:enquiryFor,courseType:courseType,shore:shore,ethnicity:ethnicity,enquiry_source:$('#enquiry_source').val()||0,location:($('#location').val()||'').trim(),enquiry_college:($('#enquiry_college').length ? $('#enquiry_college').val() : 0)||0,rpl_arrays:JSON.stringify(rpl_array),short_grps:JSON.stringify(short_grp),slot_books:JSON.stringify(slot_book),admin_id:"<?php echo $_SESSION['user_id']; ?>",formId:<?php echo $form_id; ?>,rpl_status:'<?php echo $rpl_status; ?>',short_grp_status:'<?php echo $short_grp_status; ?>',reg_grp_status:'<?php echo $reg_grp_status; ?>',slot_book_status:'<?php echo $slot_book_status; ?>'};
                     $.ajax({
                         type:'post',
                         url: datacontrolUrl,
