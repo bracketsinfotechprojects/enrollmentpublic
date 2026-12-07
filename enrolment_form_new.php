@@ -52,6 +52,9 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
         .note-text { font-size: 0.8rem; color: #555; font-style: italic; }
         .privacy-text { font-size: 0.82rem; line-height: 1.6; }
         .candidate-declaration li { margin-bottom: 6px; font-size: 0.875rem; }
+        .qualifications-single-col .qual-item { margin-bottom: 0; }
+        .qualifications-single-col .form-label { font-weight: 600; font-size: 0.9rem; margin-bottom: 0; }
+        .qualifications-single-col .form-check-input { width: 18px; height: 18px; }
         @media print { .no-print { display:none !important; } }
     </style>
 </head>
@@ -93,8 +96,10 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                         <select name="courses" id="courses" class="form-control selectpicker" data-live-search="true" title="-- Select course(s) --" multiple style="width:420px;">
                                             <?php
                                             mysqli_data_seek($courses, 0);
-                                            while($c = mysqli_fetch_array($courses)): ?>
-                                            <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($c['course_sname'].' - '.$c['course_name']); ?></option>
+                                            while($c = mysqli_fetch_array($courses)):
+                                                $opt_label = $c['course_name'] . ' - ' . $c['course_sname'] . ' ($' . number_format(floatval($c['course_fee']), 2) . ')';
+                                            ?>
+                                            <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($opt_label); ?></option>
                                             <?php endwhile; ?>
                                         </select>
                                     </div>
@@ -224,7 +229,7 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                             </div>
                             <div class="col-md-6 mb-0">
                                 <label class="form-label">Emergency Mobile Number</label>
-                                <input type="text" class="form-control" name="em_mobile_num">
+                                <input type="text" class="form-control" name="em_mobile_num" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10);">
                             </div>
                         </div>
                     </div>
@@ -248,8 +253,8 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                     <label><input type="radio" name="lan_spoken" value="1"> Yes</label>
                                 </div>
                                 <div class="lan_spoken_other_wrap" style="display:none;">
-                                    <label class="form-label">Language Spoken (at Home)</label>
-                                    <input type="text" class="form-control" name="lan_spoken_other" placeholder="Specify language">
+                                    <label class="form-label">Language Spoken (at Home) <span class="text-muted" style="font-weight:normal;font-size:0.8rem;">(Maximum 30 characters)</span></label>
+                                    <input type="text" class="form-control" name="lan_spoken_other" maxlength="30" placeholder="Specify language">
                                 </div>
                             </div>
                             <div class="col-md-6 mb-3">
@@ -313,8 +318,8 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                 </div>
                             </div>
                             <div class="col-md-6 mb-3 mt-2">
-                                <label class="form-label">In which YEAR did you complete the above school level?</label>
-                                <input type="text" class="form-control" name="year_completed_school" placeholder="e.g. 2020" maxlength="4">
+                                <label class="form-label">In which YEAR did you complete the above school level? <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" name="year_completed_school" placeholder="e.g. 2020" maxlength="4" required>
                             </div>
                             <div class="col-12 mb-3">
                                 <label class="form-label">Mode of Delivery <span class="text-danger">*</span></label>
@@ -322,7 +327,7 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                 <div class="check-row">
                                     <label><input type="radio" name="mode_delivery" value="Classroom"> Classroom</label>
                                     <label><input type="radio" name="mode_delivery" value="Online"> Online (Virtual)</label>
-                                    <label><input type="radio" name="mode_delivery" value="Blended"> Blended</label>
+                                    <label><input type="radio" name="mode_delivery" value="Blended" checked> Blended</label>
                                     <label><input type="radio" name="mode_delivery" value="Workplace"> Workplace Based</label>
                                 </div>
                             </div>
@@ -331,22 +336,134 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
 
                     <!-- QUALIFICATIONS COMPLETED -->
                     <div class="section-header">Have you successfully completed any of the following qualifications? (Tick most relevant)</div>
-                    <div class="section-body">
-                        <div class="row mb-2">
-                            <div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="qual_cert1" value="1"><label class="form-check-label">Certificate I</label></div></div>
-                            <div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="qual_cert4" value="1"><label class="form-check-label">Certificate IV (or advanced certificate/technician)</label></div></div>
-                            <div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="qual_bachelor" value="1"><label class="form-check-label">Bachelor's degree or Higher</label></div></div>
-                            <div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="qual_cert2" value="1"><label class="form-check-label">Certificate II</label></div></div>
-                            <div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="qual_diploma" value="1"><label class="form-check-label">Diploma (or associate diploma)</label></div></div>
-                            <div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="qual_other" value="1"><label class="form-check-label">Other education (including certificates or overseas qualifications not listed above)</label></div></div>
-                            <div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="qual_cert3" value="1"><label class="form-check-label">Certificate III (Trade Cert)</label></div></div>
-                            <div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="qual_adv_diploma" value="1"><label class="form-check-label">Advanced Diploma/Associate Degree</label></div></div>
-                            <div class="col-md-4"><div class="form-check"><input class="form-check-input" type="checkbox" name="qual_none" value="1"><label class="form-check-label">None</label></div></div>
+                    <input type="hidden" name="qualification_attained" id="qualification_attained" value="">
+                    <div class="section-body qualifications-single-col">
+
+                        <div class="qual-item border-bottom pb-2 mb-2">
+                            <div class="d-flex align-items-center mb-1">
+                                <input class="form-check-input me-2 qual-checkbox" type="checkbox" name="qual_cert1" value="1" data-qualradio="cert1">
+                                <label class="form-label mb-0">Certificate I</label>
+                            </div>
+                            <div class="qual-radios ms-4 mt-1" data-qualradio="cert1" style="display:none;">
+                                <label class="form-label fw-normal text-muted small mb-1">Attained:</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert1" value="Australia" class="qual-radio me-1"> Attained in Australia</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert1" value="Equivalent" class="qual-radio me-1"> Australian Equivalent</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert1" value="International" class="qual-radio me-1"> International</label>
+                                </div>
+                            </div>
                         </div>
-                        <div class="check-row">
-                            <label><input type="radio" name="qualification_attained" value="Australia"> Attained in Australia</label>
-                            <label><input type="radio" name="qualification_attained" value="Equivalent"> Australian Equivalent</label>
-                            <label><input type="radio" name="qualification_attained" value="International"> International</label>
+
+                        <div class="qual-item border-bottom pb-2 mb-2">
+                            <div class="d-flex align-items-center mb-1">
+                                <input class="form-check-input me-2 qual-checkbox" type="checkbox" name="qual_cert2" value="1" data-qualradio="cert2">
+                                <label class="form-label mb-0">Certificate II</label>
+                            </div>
+                            <div class="qual-radios ms-4 mt-1" data-qualradio="cert2" style="display:none;">
+                                <label class="form-label fw-normal text-muted small mb-1">Attained:</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert2" value="Australia" class="qual-radio me-1"> Attained in Australia</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert2" value="Equivalent" class="qual-radio me-1"> Australian Equivalent</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert2" value="International" class="qual-radio me-1"> International</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="qual-item border-bottom pb-2 mb-2">
+                            <div class="d-flex align-items-center mb-1">
+                                <input class="form-check-input me-2 qual-checkbox" type="checkbox" name="qual_cert3" value="1" data-qualradio="cert3">
+                                <label class="form-label mb-0">Certificate III (Trade Cert)</label>
+                            </div>
+                            <div class="qual-radios ms-4 mt-1" data-qualradio="cert3" style="display:none;">
+                                <label class="form-label fw-normal text-muted small mb-1">Attained:</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert3" value="Australia" class="qual-radio me-1"> Attained in Australia</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert3" value="Equivalent" class="qual-radio me-1"> Australian Equivalent</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert3" value="International" class="qual-radio me-1"> International</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="qual-item border-bottom pb-2 mb-2">
+                            <div class="d-flex align-items-center mb-1">
+                                <input class="form-check-input me-2 qual-checkbox" type="checkbox" name="qual_cert4" value="1" data-qualradio="cert4">
+                                <label class="form-label mb-0">Certificate IV (or advanced certificate/technician)</label>
+                            </div>
+                            <div class="qual-radios ms-4 mt-1" data-qualradio="cert4" style="display:none;">
+                                <label class="form-label fw-normal text-muted small mb-1">Attained:</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert4" value="Australia" class="qual-radio me-1"> Attained in Australia</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert4" value="Equivalent" class="qual-radio me-1"> Australian Equivalent</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_cert4" value="International" class="qual-radio me-1"> International</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="qual-item border-bottom pb-2 mb-2">
+                            <div class="d-flex align-items-center mb-1">
+                                <input class="form-check-input me-2 qual-checkbox" type="checkbox" name="qual_diploma" value="1" data-qualradio="diploma">
+                                <label class="form-label mb-0">Diploma (or associate diploma)</label>
+                            </div>
+                            <div class="qual-radios ms-4 mt-1" data-qualradio="diploma" style="display:none;">
+                                <label class="form-label fw-normal text-muted small mb-1">Attained:</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_diploma" value="Australia" class="qual-radio me-1"> Attained in Australia</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_diploma" value="Equivalent" class="qual-radio me-1"> Australian Equivalent</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_diploma" value="International" class="qual-radio me-1"> International</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="qual-item border-bottom pb-2 mb-2">
+                            <div class="d-flex align-items-center mb-1">
+                                <input class="form-check-input me-2 qual-checkbox" type="checkbox" name="qual_adv_diploma" value="1" data-qualradio="adv_diploma">
+                                <label class="form-label mb-0">Advanced Diploma/Associate Degree</label>
+                            </div>
+                            <div class="qual-radios ms-4 mt-1" data-qualradio="adv_diploma" style="display:none;">
+                                <label class="form-label fw-normal text-muted small mb-1">Attained:</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_adv_diploma" value="Australia" class="qual-radio me-1"> Attained in Australia</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_adv_diploma" value="Equivalent" class="qual-radio me-1"> Australian Equivalent</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_adv_diploma" value="International" class="qual-radio me-1"> International</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="qual-item border-bottom pb-2 mb-2">
+                            <div class="d-flex align-items-center mb-1">
+                                <input class="form-check-input me-2 qual-checkbox" type="checkbox" name="qual_bachelor" value="1" data-qualradio="bachelor">
+                                <label class="form-label mb-0">Bachelor's Degree or Higher</label>
+                            </div>
+                            <div class="qual-radios ms-4 mt-1" data-qualradio="bachelor" style="display:none;">
+                                <label class="form-label fw-normal text-muted small mb-1">Attained:</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_bachelor" value="Australia" class="qual-radio me-1"> Attained in Australia</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_bachelor" value="Equivalent" class="qual-radio me-1"> Australian Equivalent</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_bachelor" value="International" class="qual-radio me-1"> International</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="qual-item border-bottom pb-2 mb-2">
+                            <div class="d-flex align-items-center mb-1">
+                                <input class="form-check-input me-2 qual-checkbox" type="checkbox" name="qual_other" value="1" data-qualradio="other">
+                                <label class="form-label mb-0">Other education (including certificates or overseas qualifications not listed above)</label>
+                            </div>
+                            <div class="qual-radios ms-4 mt-1" data-qualradio="other" style="display:none;">
+                                <label class="form-label fw-normal text-muted small mb-1">Attained:</label>
+                                <div class="d-flex flex-wrap gap-3">
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_other" value="Australia" class="qual-radio me-1"> Attained in Australia</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_other" value="Equivalent" class="qual-radio me-1"> Australian Equivalent</label>
+                                    <label class="mb-0"><input type="radio" name="qualification_attained_other" value="International" class="qual-radio me-1"> International</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="qual-item">
+                            <div class="d-flex align-items-center">
+                                <input class="form-check-input me-2" type="checkbox" name="qual_none" value="1">
+                                <label class="form-label mb-0">None</label>
+                            </div>
                         </div>
                     </div>
 
@@ -377,19 +494,19 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                     <!-- REASON FOR ENROLLING -->
                     <div class="section-header">Reason for Enrolling in this Course of Study</div>
                     <div class="section-body">
-                        <p style="font-size:0.875rem;" class="mb-2">Of the following categories, which BEST describes your main reason for undertaking this course? <span class="text-danger">*</span></p>
+                        <p style="font-size:0.875rem;" class="mb-2">Of the following categories, which categories describe your main reason(s) for undertaking this course? <span class="text-muted">(tick all that apply)</span> <span class="text-danger">*</span></p>
                         <div class="row check-row mb-3">
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="1"> To get a job</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="2"> To get a better job or promotion</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="3"> It was a requirement for my job</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="4"> I wanted extra skills for my job</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="5"> To start my own business</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="6"> To get into another course of study</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="7"> To try for a different career</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="8"> To develop my existing business</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="9"> For personal interest or self-development</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="10"> To get skills for community/voluntary work</label></div>
-                            <div class="col-md-4"><label><input type="radio" name="study_reason" value="11"> Other reasons</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="1" class="study_reason_cb"> To get a job</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="2" class="study_reason_cb"> To get a better job or promotion</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="3" class="study_reason_cb"> It was a requirement for my job</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="4" class="study_reason_cb"> I wanted extra skills for my job</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="5" class="study_reason_cb"> To start my own business</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="6" class="study_reason_cb"> To get into another course of study</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="7" class="study_reason_cb"> To try for a different career</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="8" class="study_reason_cb"> To develop my existing business</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="9" class="study_reason_cb"> For personal interest or self-development</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="10" class="study_reason_cb"> To get skills for community/voluntary work</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" name="study_reason[]" value="11" class="study_reason_cb"> Other reasons</label></div>
                         </div>
                         <div class="study_reason_other_wrap" style="display:none;">
                             <label class="form-label">Which BEST describes your main reason? Enter Text Below</label>
@@ -465,9 +582,9 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                     <div class="section-header">UNIQUE STUDENT IDENTIFIER</div>
                     <div class="section-body">
                         <p class="privacy-text">From 1 January 2015, National College Australia, RTO 91000 can be prevented from issuing you with a nationally recognised VET qualification or statement of attainment when you complete your course if you do not have a Unique Student Identifier (USI). In addition, we are required to include your USI in the data we submit to NCVER. If you have not yet obtained a USI you can apply for it directly at <a href="https://www.usi.gov.au/your-usi/create-usi" target="_blank">https://www.usi.gov.au/your-usi/create-usi</a> on the computer or mobile device.</p>
-                        <p class="privacy-text">If you don't have a USI number, you can apply for one by going to the USI website: <a href="https://www.usi.gov.au" target="_blank">www.usi.gov.au</a></p>
+                        <p class="privacy-text">If you don't have a USI number, you can apply for one by going to the USI website: <a href="https://www.usi.gov.au" target="_blank">www.usi.gov.au</a> And follow the steps here: <a href="https://www.usi.gov.au/your-usi/create-usi" target="_blank">https://www.usi.gov.au/your-usi/create-usi</a> For more details, please refer to "Unique Student Identifier (USI)".</p>
                         <div class="form-check mt-2">
-                            <input class="form-check-input" type="checkbox" name="usi_declaration" id="usi_declaration" value="1" required>
+                            <input class="form-check-input" type="checkbox" name="usi_declaration" id="usi_declaration" value="1" checked required>
                             <label class="form-check-label" for="usi_declaration">I understand that my results will be uploaded into USI records as per company policy and information will be found online. <strong>Yes, I understand and declare.</strong></label>
                         </div>
                     </div>
@@ -479,14 +596,16 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                         <p class="privacy-text"><strong>Why we collect your personal information:</strong> As a registered training organization (RTO), we collect your personal information so we can process and manage your enrolment in a vocational education and training (VET) course with us.</p>
                         <p class="privacy-text"><strong>How we use your personal information:</strong> We use your personal information to enable us to deliver VET courses to you, and otherwise, as needed, to comply with our obligations as an RTO.</p>
                         <p class="privacy-text"><strong>How we disclose your personal information:</strong> We are required by law (under the NVETR Act and NCVER Data Provision Requirements Instrument 2020) to disclose the personal information we collect about you to the National VET Data Collection kept by NCVER. For more information please refer to the <a href="https://www.ncver.edu.au/privacy" target="_blank">NCVER Privacy Policy</a> and the <a href="https://www.dese.gov.au/national-vet-data/vet-privacy-notice" target="_blank">DESE VET Privacy Notice</a>.</p>
+                        <p class="privacy-text">For more information about how the NCVER will handle your personal information please refer to the NCVER's Privacy Policy at <a href="https://www.ncver.edu.au/privacy" target="_blank">www.ncver.edu.au/privacy</a>.</p>
+                        <p class="privacy-text">DESE is authorised by law, including the Privacy Act and the NVETR Act, to collect, use and disclose your personal information to fulfil specified functions and activities. For more information about how the DESE will handle your personal information, please refer to the DESE VET Privacy Notice at <a href="https://www.dese.gov.au/national-vet-data/vet-privacy-notice" target="_blank">https://www.dese.gov.au/national-vet-data/vet-privacy-notice</a>.</p>
                         <div class="form-check mt-2">
-                            <input class="form-check-input" type="checkbox" name="privacy_declaration" id="privacy_declaration" value="1" required>
+                            <input class="form-check-input" type="checkbox" name="privacy_declaration" id="privacy_declaration" value="1" checked required>
                             <label class="form-check-label" for="privacy_declaration">I have read and understand the Privacy Notice (NCVER collection, use and disclosure). <strong>Yes, I understand and declare.</strong></label>
                         </div>
                     </div>
 
-                    <!-- REFUND POLICY -->
-                    <div class="section-header">REFUND POLICY</div>
+                    <!-- REFUND POLICY SUMMARY -->
+                    <div class="section-header">Refund Policy Summary</div>
                     <div class="section-body">
                         <p class="privacy-text">Details of the RTO Fees and Charges / Refund Policy and Refund Policy, Student Handbook can be found on our website.</p>
                         <div class="form-check mt-2">
@@ -530,9 +649,9 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                             <label class="form-check-label fw-bold" for="candidate_declaration">Yes, I understand and declare.</label>
                         </div>
                         <ul class="candidate-declaration mb-3">
-                            <li>Have read the student Handbook including the Privacy Policy, Fee Administration and Refund Policy, and other policies and procedures prior to enrolling.</li>
+                            <li>Have read the student Handbook including the Privacy Policy, Fee Administration and Refund Policy, and other relevant policies and procedures available on our website prior to enrolling.</li>
                             <li>By signing this enrolment application, I agree to allow and collect National College Australia for Language, Literacy (including digital), Numeracy test, progression, assessment status, and other course information on a periodic basis, during and/or after my enrolment period.</li>
-                            <li>Give my consent to National College Australia to release my name, date of birth, contact details and statistical information, including my USI, to the relevant Federal government bodies for the purpose of auditing, regulation of training, obtaining feedback and as statistical information.</li>
+                            <li>Give my consent to National College Australia to release my name, date of birth, contact details and statistical information, including my USI, to the relevant Federal Government bodies for the purpose of auditing, regulation of training, obtaining feedback and as statistical information.</li>
                             <li>Agree to participate in all mandatory course requirements satisfactorily which include assessments, work placement, practical workshops and be deemed competent before release of a final certificate.</li>
                             <li>May receive a student survey which may be run by a government department or an NCVER employee, agent, third-party contractor or another authorised agency. Please note you may opt out of the survey at the time of being contacted.</li>
                             <li>By consent, Photographs may be requested during work placement or during practical demonstrations for the purpose of presenting to the authorised body to demonstrate administration of VET, research relating to education, including surveys and data linkage.</li>
@@ -631,7 +750,14 @@ $(function(){
         $('input[name="qualification_code_title"]').val(selected.join(', '));
     }
 
-    $('#courses').on('changed.bs.select', syncQualTitle);
+    // Only one course can be selected at a time — picking a new one clears the previous selection
+    $('#courses').on('changed.bs.select', function(e, clickedIndex, isSelected){
+        if (isSelected && clickedIndex != null) {
+            var $opt = $(this).find('option').eq(clickedIndex);
+            $(this).val([$opt.val()]).selectpicker('refresh');
+        }
+        syncQualTitle();
+    });
     syncQualTitle(); // populate on page load if courses already selected
 
     $('.postal_same').on('change', function(){
@@ -646,11 +772,22 @@ $(function(){
     $('#dis_other_chk').on('change', function(){
         $('.disability_other_wrap').toggle(this.checked);
     });
-    $('input[name="study_reason"]').on('change', function(){
-        $('.study_reason_other_wrap').toggle($(this).val() === '11');
+    $('.study_reason_cb').on('change', function(){
+        $('.study_reason_other_wrap').toggle($('.study_reason_cb[value="11"]').is(':checked'));
     });
     $('input[name="additional_support"]').on('change', function(){
         $('.additional_support_specify_wrap').toggle($(this).val() === '2');
+    });
+
+    $('input[name="qual_none"]').on('change', function(){
+        if (this.checked) {
+            $('input[name^="qual_"]').not(this).prop('checked', false);
+        }
+    });
+    $('input[name^="qual_"]').not('input[name="qual_none"]').on('change', function(){
+        if (this.checked) {
+            $('input[name="qual_none"]').prop('checked', false);
+        }
     });
 
     $('input[name="dob"]').on('change', function(){
@@ -780,6 +917,54 @@ $(function(){
             }
         });
     });
+
+    // Qualification checkboxes: toggle radio groups and sync hidden field
+    function syncQualificationAttained() {
+        var val = '';
+        var radios = $('.qual-radio:checked');
+        for (var i = 0; i < radios.length; i++) {
+            var name = $(radios[i]).attr('name');
+            var v = $(radios[i]).val();
+            if (name !== 'qualification_attained_none') {
+                val = v;
+                break;
+            }
+        }
+        $('#qualification_attained').val(val);
+    }
+
+    $(document).on('change', '.qual-checkbox', function() {
+        var key = $(this).data('qualradio');
+        if (key) {
+            if ($(this).is(':checked')) {
+                $('div[data-qualradio="' + key + '"].qual-radios').show();
+                $('input[name="qual_none"]').prop('checked', false);
+            } else {
+                $('div[data-qualradio="' + key + '"].qual-radios').hide();
+                $('div[data-qualradio="' + key + '"] input[type="radio"]').prop('checked', false);
+            }
+        }
+        syncQualificationAttained();
+    });
+
+    $(document).on('change', 'input[name="qual_none"]', function() {
+        if ($(this).is(':checked')) {
+            $('.qual-checkbox:not(input[name="qual_none"])').prop('checked', false).trigger('change');
+            $('.qual-radios').hide();
+        }
+        syncQualificationAttained();
+    });
+
+    $(document).on('change', '.qual-radio', function() {
+        syncQualificationAttained();
+    });
+
+    // Initialize radio groups based on pre-checked checkboxes
+    $('.qual-checkbox:checked[data-qualradio]').each(function() {
+        var key = $(this).data('qualradio');
+        $('div[data-qualradio="' + key + '"].qual-radios').show();
+    });
+    syncQualificationAttained();
 });
 </script>
 

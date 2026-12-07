@@ -196,7 +196,7 @@ $courses = mysqli_query($connection, "SELECT * FROM courses WHERE course_status 
                                             <?php
                                             mysqli_data_seek($courses, 0);
                                             while ($c = mysqli_fetch_array($courses)): ?>
-                                            <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($c['course_sname'] . ' - ' . $c['course_name']); ?></option>
+                                            <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($c['course_name'] . '-' . $c['course_sname']); ?></option>
                                             <?php endwhile; ?>
                                         </select>
                                         <div id="courses_error" class="text-danger small mt-1" style="display:none;">Please select at least one qualification.</div>

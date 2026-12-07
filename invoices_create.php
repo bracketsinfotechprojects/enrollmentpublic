@@ -38,7 +38,7 @@ if ($query && mysqli_num_rows($query) > 0) {
                 $cRes = mysqli_query($connection, "SELECT course_sname, course_name FROM courses WHERE course_id IN ($cids) LIMIT 1");
                 if ($cRes && mysqli_num_rows($cRes) > 0) {
                     $cr = mysqli_fetch_assoc($cRes);
-                    $course_name = $cr['course_sname'] . ' – ' . $cr['course_name'];
+                    $course_name = $cr['course_name'] . '-' . $cr['course_sname'];
                 }
             }
         }
@@ -105,7 +105,7 @@ if ($query && mysqli_num_rows($query) > 0) {
                                                             <th>Student ID</th>
                                                             <th>Email</th>
                                                             <th>Course</th>
-                                                            <th>Status</th>
+                                                            <th>Enrolment Date</th>
                                                             <th>Action</th>
                                                         </tr>
                                                     </thead>
@@ -117,7 +117,7 @@ if ($query && mysqli_num_rows($query) > 0) {
                                                             <td><?php echo htmlspecialchars($student['office_student_id'] ?? '—'); ?></td>
                                                             <td><?php echo htmlspecialchars($student['email_address']); ?></td>
                                                             <td><?php echo htmlspecialchars($student['course_name'] ?: 'N/A'); ?></td>
-                                                            <td><span class="badge bg-success">Complete</span></td>
+                                                            <td><?php echo !empty($student['created_at']) ? htmlspecialchars(date('d M Y', strtotime($student['created_at']))) : '—'; ?></td>
                                                             <td>
                                                                 <?php if ($student['invoice']): ?>
                                                                     <a href="invoice_view.php?id=<?php echo $student['invoice']['id']; ?>" class="btn btn-sm btn-success">
@@ -126,7 +126,7 @@ if ($query && mysqli_num_rows($query) > 0) {
                                                                     </a>
                                                                 <?php else: ?>
                                                                     <a href="invoice_new.php?id=<?php echo $student['enrolment_id']; ?>" class="btn btn-sm btn-primary">
-                                                                        <i class="mdi mdi-file-document-outline"></i> Select
+                                                                        <i class="mdi mdi-file-document-outline"></i> Create
                                                                     </a>
                                                                 <?php endif; ?>
                                                             </td>

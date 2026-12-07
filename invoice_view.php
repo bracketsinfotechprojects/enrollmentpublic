@@ -11,7 +11,12 @@ $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
 if ($id <= 0) { header('Location: invoices_list.php'); exit; }
 
 // Fetch invoice header
-$res = mysqli_query($connection, "SELECT * FROM enrolment_invoices WHERE id = $id LIMIT 1");
+$res = mysqli_query($connection,
+    "SELECT ei.*, efn.created_at AS enrolment_created_at
+     FROM enrolment_invoices ei
+     LEFT JOIN enrolment_form_new efn ON efn.id = ei.enrolment_id
+     WHERE ei.id = $id LIMIT 1"
+);
 if (!$res || mysqli_num_rows($res) === 0) { header('Location: invoices_list.php'); exit; }
 $inv = mysqli_fetch_assoc($res);
 
@@ -117,6 +122,11 @@ $badge = $status_map[$inv['status']] ?? 'secondary';
                                 <span class="badge bg-<?php echo $badge; ?> fs-12 mb-2">
                                     <?php echo ucfirst($inv['status']); ?>
                                 </span>
+                                <?php if (!empty($inv['payment_mode'])): ?>
+                                <span class="badge bg-info fs-12 mb-2 ms-1">
+                                    <?php echo ($inv['payment_mode'] === 'one_time') ? 'One-Time Payment' : 'Installment Payment'; ?>
+                                </span>
+                                <?php endif; ?>
                                 <p class="mb-0 text-muted" style="font-size:0.82rem;">
                                     Created on <?php echo date('d M Y, h:i A', strtotime($inv['created_at'])); ?>
                                 </p>
@@ -144,8 +154,8 @@ $badge = $status_map[$inv['status']] ?? 'secondary';
                                 <div class="field-value"><?php echo val($inv['email_address']); ?></div>
                             </div>
                             <div class="col-md-3">
-                                <div class="field-label">Enrolment ID</div>
-                                <div class="field-value"><?php echo val($inv['enrolment_id']); ?></div>
+                                <div class="field-label">Enrolment Date</div>
+                                <div class="field-value"><?php echo val(!empty($inv['enrolment_created_at']) ? date('d M Y', strtotime($inv['enrolment_created_at'])) : ''); ?></div>
                             </div>
                         </div>
                     </div>
@@ -155,20 +165,21 @@ $badge = $status_map[$inv['status']] ?? 'secondary';
                 <?php if (!empty($installments)): ?>
 
                 <div class="inst-section-header">
-                    <h6><i class="ti ti-layout-list me-2"></i>Invoice Installments</h6>
-                    <p><?php echo count($installments); ?> installment(s) · Grand Total: $<?php echo number_format($total_amount + $total_gst, 2); ?></p>
+                    <h6 style="color: #dbe6e5;"><i class="ti ti-layout-list me-2"></i><?php echo (isset($inv['payment_mode']) && $inv['payment_mode'] === 'one_time') ? 'Payment Details' : 'Invoice Installments'; ?></h6>
+                    <p><?php echo count($installments); ?> <?php echo (isset($inv['payment_mode']) && $inv['payment_mode'] === 'one_time') ? 'payment' : 'installment(s)'; ?> · Grand Total: $<?php echo number_format($total_amount + $total_gst, 2); ?></p>
                 </div>
 
                 <?php
                 $today = date('Y-m-d');
                 foreach ($installments as $i => $inst):
                     $course_label = ($inst['course_sname'] && $inst['course_name'])
-                        ? $inst['course_sname'] . ' – ' . $inst['course_name'] : '—';
+                        ? $inst['course_name'] . '-' . $inst['course_sname'] : '—';
                     $inst_total   = floatval($inst['amount']) + floatval($inst['gst_amount']);
                     $is_paid      = $inst['status'] === 'paid';
                     $is_overdue   = !$is_paid && !empty($inst['due_date']) && $inst['due_date'] < $today;
                     $overdue_days = $is_overdue ? max(0, (int)((strtotime($today) - strtotime($inst['due_date'])) / 86400)) : 0;
                     $is_last      = $i === count($installments) - 1;
+                    $inst_title   = !empty($inst['payment_type']) ? htmlspecialchars($inst['payment_type']) : ('Installment #' . ($i + 1));
                 ?>
                 <div class="inst-card <?php echo $is_last ? 'mb-0' : ''; ?>">
 
@@ -176,7 +187,7 @@ $badge = $status_map[$inv['status']] ?? 'secondary';
                     <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
                         <div>
                             <div class="d-flex align-items-center gap-2 flex-wrap">
-                                <span class="fw-bold" style="font-size:.95rem;">Installment #<?php echo $i + 1; ?></span>
+                                <span class="fw-bold" style="font-size:.95rem;"><?php echo $inst_title; ?></span>
                                 <?php if ($is_paid): ?>
                                 <span class="badge-paid"><i class="ti ti-circle-check me-1"></i>Paid</span>
                                 <?php elseif ($is_overdue): ?>
@@ -548,7 +559,7 @@ function submitOfflinePayment() {
             const mi = bootstrap.Modal.getInstance(document.getElementById('payOfflineModal'));
             if (mi) mi.hide();
             if (data.email_sent) {
-                sessionStorage.setItem('_inv_toast', 'Payment recorded and invoice PDF emailed to student.');
+                sessionStorage.setItem('_inv_toast', 'Payment recorded and Receipt emailed to student.');
             } else if (data.pdf_generated) {
                 sessionStorage.setItem('_inv_toast', 'Payment recorded. PDF saved but email could not be sent.');
             } else {

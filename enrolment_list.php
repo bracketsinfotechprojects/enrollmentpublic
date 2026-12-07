@@ -62,6 +62,54 @@ if ($result) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="shortcut icon" href="assets/images/favicon.ico">
     <?php include('includes/app_includes.php'); ?>
+    <style>
+        /* Course: theme sets nowrap on every .table td — let long titles wrap inside this column only; row grows to fit */
+        .enrolment-list-table tbody tr td{ vertical-align: middle; }
+        .enrolment-list-table tbody tr td.col-enrol-course{
+            white-space: normal;
+            overflow-wrap: break-word;
+            word-break: normal;
+            min-width: 220px;
+        }
+        /* Action column: single ⋮ menu button (same as View Enquiries) */
+        .enrol-actions .enrol-menu-btn{
+            width: 2.125rem;
+            height: 2.125rem;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            border-color: transparent;
+            background: transparent;
+        }
+        .enrol-actions .enrol-menu-btn:hover,
+        .enrol-actions .enrol-menu-btn.show{
+            background: var(--bs-secondary-bg, #e9ecef);
+        }
+        .enrol-actions .enrol-menu-btn i.ti{
+            font-size: 1.2rem;
+            line-height: 1;
+        }
+        .enrol-menu{
+            min-width: 11rem;
+            font-size: 0.875rem;
+            z-index: 1060;
+        }
+        .enrol-menu .dropdown-item{
+            display: flex;
+            align-items: center;
+            padding: 0.45rem 1rem;
+        }
+        .enrol-menu .dropdown-item i.ti{ font-size: 1rem; }
+        #enrolment_table_paginate .page-item.previous .page-link,
+        #enrolment_table_paginate .page-item.next .page-link {
+            width: auto !important;
+            min-width: 38px;
+            padding: 0 14px;
+            border-radius: 999px !important;
+        }
+    </style>
 </head>
 <body data-topbar="colored">
 <div class="main-wrapper">
@@ -85,6 +133,14 @@ if ($result) {
                         </div>
                     </div>
                 </div>
+
+                <?php if (isset($_GET['export_empty'])): ?>
+                <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                    <i class="ti ti-alert-triangle me-1"></i>
+                    There are no enrolment records to export<?php echo $has_filters ? ' for the applied filters' : ''; ?>.
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                <?php endif; ?>
 
                 <!-- Filters -->
                 <div class="row mb-3">
@@ -111,6 +167,7 @@ if ($result) {
                                                 <option value="raise_query"   <?php echo $filter_status==='raise_query'   ?'selected':''; ?>>Query Raised</option>
                                                 <option value="resolve_query" <?php echo $filter_status==='resolve_query' ?'selected':''; ?>>Query Resolved</option>
                                                 <option value="completed"     <?php echo $filter_status==='completed'     ?'selected':''; ?>>Completed</option>
+                                                <option value="cancelled"     <?php echo $filter_status==='cancelled'     ?'selected':''; ?>>Cancelled</option>
                                             </select>
                                         </div>
 
@@ -146,9 +203,14 @@ if ($result) {
                                                 <i class="ti ti-x me-1"></i>Clear
                                             </a>
                                             <?php endif; ?>
-                                            <a href="enrolment_form_new.php" class="btn btn-success btn-sm">
-                                                <i class="ti ti-plus me-1"></i>New Enrolment
-                                            </a>
+                                             <?php $export_query = $_GET; unset($export_query['export_empty']); ?>
+                                             <a href="enrolment_export_excel.php?<?php echo htmlspecialchars(http_build_query($export_query)); ?>" class="btn btn-outline-success btn-sm"
+                                                <?php if (count($rows) === 0): ?>onclick="alert('There are no enrolment records to export<?php echo $has_filters ? ' for the applied filters' : ''; ?>.'); return false;"<?php endif; ?>>
+                                                 <i class="ti ti-file-spreadsheet me-1"></i>Export Excel
+                                             </a>
+                                             <a href="latest_enrolment.php" class="btn btn-success btn-sm">
+                                                 <i class="ti ti-plus me-1"></i>New Enrolment
+                                             </a>
                                         </div>
 
                                     </div>
@@ -182,21 +244,20 @@ if ($result) {
                 <div class="row">
                     <div class="col-12">
                         <div class="card">
-                            <div class="card-body p-0">
+                            <div class="card-body">
                                 <div class="table-responsive">
-                                    <table class="table table-hover table-striped mb-0">
+                                    <table id="enrolment_table" class="table table-hover table-striped mb-0 enrolment-list-table" style="width:100%">
                                         <thead class="table-light">
                                             <tr>
                                                 <th>#</th>
                                                 <th>Status</th>
                                                 <th>Student ID</th>
                                                 <th>Name</th>
-                                                <th>Email</th>
-                                                <th>Mobile</th>
+                                                <th>Email / Mobile</th>
                                                 <th>Course</th>
                                                 <th>Submitted By</th>
                                                 <th>Date</th>
-                                                <th class="text-center">Action</th>
+                                                <th class="text-center" style="width:64px">Action</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -207,9 +268,13 @@ if ($result) {
                                                 if (!empty($courses_arr)) {
                                                     $cids = array_map('intval', $courses_arr);
                                                     $in   = implode(',', $cids);
-                                                    $cr   = mysqli_query($connection, "SELECT course_sname FROM courses WHERE course_id IN ($in)");
+                                                    $cr   = mysqli_query($connection, "SELECT course_name, course_sname FROM courses WHERE course_id IN ($in)");
                                                     $names = [];
-                                                    while ($c = mysqli_fetch_assoc($cr)) $names[] = $c['course_sname'];
+                                                    while ($c = mysqli_fetch_assoc($cr)) {
+                                                        $code = trim((string)($c['course_name'] ?? ''));
+                                                        $name = trim((string)($c['course_sname'] ?? ''));
+                                                        $names[] = ($code !== '' && strtolower($code) !== 'null') ? ($code . ' ' . $name) : $name;
+                                                    }
                                                     $course_label = implode(', ', $names);
                                                 }
 
@@ -238,9 +303,11 @@ if ($result) {
                                                     <span class="badge bg-danger">Query Raised</span>
                                                     <?php elseif ($us === 'pending'): ?>
                                                     <span class="badge bg-warning text-dark">Pending</span>
+                                                    <?php elseif ($us === 'cancelled'): ?>
+                                                    <span class="badge bg-danger">Cancelled</span>
                                                     <?php else: ?>
                                                     <span class="badge bg-secondary">—</span>
-                                                    <?php endif; ?>
+                                                     <?php endif; ?>
                                                 </td>
                                                 <td><span class="badge bg-primary"><?php echo htmlspecialchars($r['office_student_id'] ?: '—'); ?></span></td>
                                                 <td>
@@ -249,9 +316,13 @@ if ($result) {
                                                     <br><small class="text-muted">Enquiry: <?php echo htmlspecialchars($r['enquiry_id']); ?></small>
                                                     <?php endif; ?>
                                                 </td>
-                                                <td><?php echo htmlspecialchars($r['email_address'] ?: '—'); ?></td>
-                                                <td><?php echo htmlspecialchars($r['mobile_num'] ?: '—'); ?></td>
-                                                <td><small><?php echo htmlspecialchars($course_label ?: '—'); ?></small></td>
+                                                <td>
+                                                    <?php echo htmlspecialchars($r['email_address'] ?: '—'); ?>
+                                                    <?php if ($r['mobile_num']): ?>
+                                                    <br><small class="text-muted"><?php echo htmlspecialchars($r['mobile_num']); ?></small>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td class="col-enrol-course"><small><?php echo htmlspecialchars($course_label ?: '—'); ?></small></td>
                                                 <td>
                                                     <small>
                                                         <?php echo htmlspecialchars($r['username'] ?: '—'); ?>
@@ -260,36 +331,33 @@ if ($result) {
                                                 </td>
                                                 <td><small><?php echo date('d/m/Y', strtotime($r['created_at'])); ?></small></td>
                                                 <td class="text-center">
-                                                    <?php if ($is_manual_pass): ?>
-                                                    <button type="button" class="btn btn-sm btn-success mb-1 btn-manual-pass"
-                                                        data-reason="<?php echo htmlspecialchars($manual_pass_reason ?: 'No reason provided.'); ?>"
-                                                        data-student="<?php echo htmlspecialchars(trim($r['given_name'] . ' ' . $r['surname'])); ?>">
-                                                        <i class="ti ti-rosette-discount-check me-1"></i> Manual Pass
-                                                    </button>
-                                                    <?php endif; ?>
-                                                    <a href="enrolment_view.php?id=<?php echo $r['id']; ?>"
-                                                       class="btn btn-sm btn-outline-primary" title="View">
-                                                        <i class="ti ti-eye"></i>
-                                                    </a>
+                                                    <!-- Action column: single ⋮ menu (same as View Enquiries). Fixed popper strategy so the menu is not clipped by .table-responsive -->
+                                                    <div class="dropdown enrol-actions">
+                                                        <button type="button" class="btn btn-sm btn-light enrol-menu-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions" aria-label="Actions for enrolment <?php echo (int) $r['id']; ?>"><i class="ti ti-dots-vertical"></i></button>
+                                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm enrol-menu">
+                                                            <li><a class="dropdown-item" href="enrolment_view.php?id=<?php echo (int) $r['id']; ?>"><i class="ti ti-eye me-2"></i>View</a></li>
+                                                            <?php if ($is_manual_pass): ?>
+                                                            <li><button type="button" class="dropdown-item btn-manual-pass"
+                                                                data-reason="<?php echo htmlspecialchars($manual_pass_reason ?: 'No reason provided.'); ?>"
+                                                                data-student="<?php echo htmlspecialchars(trim($r['given_name'] . ' ' . $r['surname'])); ?>"><i class="ti ti-rosette-discount-check me-2"></i>Manual Pass</button></li>
+                                                            <?php endif; ?>
+                                                            <?php if ((int)@$_SESSION['user_type'] === 1 && $us !== 'cancelled' && ($r['status'] ?? '') !== 'cancelled'): ?>
+                                                            <li><hr class="dropdown-divider"></li>
+                                                            <li><a class="dropdown-item text-danger" href="enrolment_cancel.php?id=<?php echo (int) $r['id']; ?>" onclick="return confirm('Are you sure you want to cancel this enrolment?')"><i class="ti ti-x me-2"></i>Cancel Enrolment</a></li>
+                                                            <?php endif; ?>
+                                                            <?php if (($us === 'cancelled' || ($r['status'] ?? '') === 'cancelled') && (@$_SESSION['user_type'] == 1 || @$_SESSION['user_type'] == 2)): ?>
+                                                            <li><hr class="dropdown-divider"></li>
+                                                            <li><a class="dropdown-item text-success" href="enrolment_reactivate.php?id=<?php echo (int) $r['id']; ?>" onclick="return confirm('Reactivate / Reaccept this cancelled enrolment for admission?')"><i class="ti ti-rotate-clockwise me-2"></i>Reactivate / Reaccept</a></li>
+                                                            <?php endif; ?>
+                                                        </ul>
+                                                    </div>
                                                 </td>
                                             </tr>
                                             <?php endforeach; ?>
-                                            <?php else: ?>
-                                            <tr>
-                                                <td colspan="10" class="text-center py-4 text-muted">
-                                                    <i class="ti ti-file-off fs-3 d-block mb-2"></i>
-                                                    No enrolments found<?php echo $has_filters ? ' matching the applied filters' : ''; ?>.
-                                                </td>
-                                            </tr>
                                             <?php endif; ?>
                                         </tbody>
                                     </table>
                                 </div>
-                                <?php if (count($rows) > 0): ?>
-                                <div class="px-3 py-2 text-muted small border-top">
-                                    <?php echo count($rows); ?> record<?php echo count($rows) !== 1 ? 's' : ''; ?> found
-                                </div>
-                                <?php endif; ?>
                             </div>
                         </div>
                     </div>
@@ -325,6 +393,33 @@ if ($result) {
 
 <?php include('includes/footer_includes.php'); ?>
 <script>
+$(document).ready(function() {
+    $('#enrolment_table').DataTable({
+        pageLength: 10,
+        lengthMenu: [10, 20, 50],
+        paging: true,
+        info: true,
+        ordering: true,
+        searching: false,
+        order: [],
+        columnDefs: [
+            { orderable: false, targets: [0, 8] }
+        ],
+        language: {
+            emptyTable: 'No enrolments found<?php echo $has_filters ? ' matching the applied filters' : ''; ?>.',
+            zeroRecords: 'No enrolments found<?php echo $has_filters ? ' matching the applied filters' : ''; ?>.',
+            paginate: {
+                previous: 'Previous',
+                next: 'Next'
+            }
+        },
+        drawCallback: function() {
+            $('.dataTables_paginate > .pagination').addClass('pagination-rounded');
+            var pages = this.api().page.info().pages;
+            $(this.api().table().container()).find('.paginate_button.previous, .paginate_button.next').toggle(pages > 1);
+        }
+    });
+});
 $(document).on('click', '.btn-manual-pass', function(){
     $('#mp-student-name').text($(this).data('student') || '—');
     $('#mp-reason').text($(this).data('reason') || 'No reason provided.');

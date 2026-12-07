@@ -1,5 +1,6 @@
 <?php
 include('includes/dbconnect.php');
+require_once('includes/course_label_helper.php');
 session_start();
 if (!isset($_SESSION['user_id']) || $_SESSION['user_id'] === '') {
     header('Location: index.php');
@@ -62,7 +63,7 @@ if (!empty($courses_arr)) {
     $in   = implode(',', array_map('intval', $courses_arr));
     $cr   = mysqli_query($connection, "SELECT course_sname, course_name FROM courses WHERE course_id IN ($in)");
     $names = [];
-    while ($c = mysqli_fetch_assoc($cr)) $names[] = htmlspecialchars($c['course_sname'] . ' – ' . $c['course_name']);
+    while ($c = mysqli_fetch_assoc($cr)) $names[] = htmlspecialchars($c['course_name'] . '-' . $c['course_sname']);
     $courses_label = implode('<br>', $names);
 }
 
@@ -169,7 +170,7 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                     <div class="qual-row mt-2">
                         <span class="qual-label">Qualification Code &amp; Title:</span>
                         <span class="qual-value"><?php
-                            $qual_display = val($r['qualification_code_title'], '');
+                            $qual_display = nca_course_code_first(val($r['qualification_code_title'], ''));
                             if ($qual_display === '' && $courses_label !== '—') {
                                 $qual_display = strip_tags(str_replace('<br>', ' | ', $courses_label));
                             }
@@ -193,6 +194,20 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                         </span>
                     </div>
                 </div>
+
+                <?php if ($r['status'] === 'cancelled' || $r['updated_status'] === 'cancelled'): ?>
+                <div class="alert alert-danger d-flex justify-content-between align-items-center mt-3 mb-0 no-print" role="alert">
+                    <div>
+                        <i class="ti ti-alert-triangle-filled me-2 fs-5"></i>
+                        <strong>This enrolment is currently cancelled.</strong> Student application history has been preserved.
+                    </div>
+                    <?php if (@$_SESSION['user_type'] == 1 || @$_SESSION['user_type'] == 2): ?>
+                    <a href="enrolment_reactivate.php?id=<?php echo $id; ?>&return_to=view" class="btn btn-sm btn-success" onclick="return confirm('Reactivate / Reaccept this cancelled enrolment for admission?')">
+                        <i class="ti ti-rotate-clockwise me-1"></i>Reactivate / Reaccept Enrolment
+                    </a>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
 
                 <!-- STUDENT DETAILS -->
                 <div class="sec-header mt-3">STUDENT DETAILS</div>
@@ -224,7 +239,7 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                         </div>
                         <div class="col-md-3">
                             <div class="field-label">Qualification Code & Title</div>
-                            <div class="field-value"><?php echo val($r['qualification_code_title']); ?></div>
+                            <div class="field-value"><?php echo nca_course_code_first(val($r['qualification_code_title'])); ?></div>
                         </div>
                     </div>
                 </div>
@@ -316,7 +331,7 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                         <?php if ($r['lan_spoken'] == 1): ?>
                         <div class="col-md-4">
                             <div class="field-label">Language Spoken</div>
-                            <div class="field-value"><?php echo val($r['lan_spoken_other']); ?></div>
+                            <div class="field-value" style="word-break:break-word;overflow-wrap:break-word;white-space:normal;"><?php echo val($r['lan_spoken_other']); ?></div>
                         </div>
                         <?php endif; ?>
                     </div>
@@ -388,14 +403,29 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                             'qual_other'      => 'Other Education',
                             'qual_none'       => 'None',
                         ];
-                        foreach ($quals as $key => $label): ?>
+                        $qual_detail = [];
+                        $qual_detail_raw = $r['qualification_attained_detail'] ?? '';
+                        if ($qual_detail_raw !== '') {
+                            $decoded = json_decode($qual_detail_raw, true);
+                            if (is_array($decoded)) $qual_detail = $decoded;
+                        }
+                        $qual_attained_labels = [
+                            'Australia'     => 'Attained in Australia',
+                            'Equivalent'    => 'Australian Equivalent',
+                            'International' => 'International',
+                        ];
+                        foreach ($quals as $key => $label):
+                            $detailKey = substr($key, 5); // strip 'qual_' prefix
+                            $attained  = $qual_detail[$detailKey] ?? '';
+                        ?>
                         <div class="col-md-4">
                             <?php echo tick($r[$key]); ?> <span style="font-size:0.875rem;"><?php echo $label; ?></span>
+                            <?php if ($attained !== ''): ?>
+                            <br><small class="text-muted ms-4"><?php echo htmlspecialchars($qual_attained_labels[$attained] ?? $attained); ?></small>
+                            <?php endif; ?>
                         </div>
                         <?php endforeach; ?>
                     </div>
-                    <div class="field-label mt-2">Qualification Attained</div>
-                    <div class="field-value"><?php echo val($r['qualification_attained']); ?></div>
                 </div>
 
                 <!-- EMPLOYMENT -->
@@ -418,9 +448,15 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 <div class="sec-body">
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <div class="field-label">Main Reason</div>
-                            <div class="field-value"><?php echo val($reason_map[$r['study_reason']] ?? '—'); ?>
-                                <?php if ($r['study_reason'] == 11 && $r['study_reason_other']): ?>
+                            <div class="field-label">Main Reason(s)</div>
+                            <?php
+                                $reason_ids = !empty($r['study_reason_multi']) ? (json_decode($r['study_reason_multi'], true) ?: []) : [];
+                                if (empty($reason_ids) && !empty($r['study_reason'])) $reason_ids = [$r['study_reason']];
+                                $reason_labels = array_map(function($rid) use ($reason_map) { return $reason_map[$rid] ?? null; }, $reason_ids);
+                                $reason_labels = array_filter($reason_labels);
+                            ?>
+                            <div class="field-value"><?php echo val(!empty($reason_labels) ? implode(', ', $reason_labels) : '—'); ?>
+                                <?php if (in_array(11, $reason_ids) && $r['study_reason_other']): ?>
                                 <br><small class="text-muted"><?php echo val($r['study_reason_other']); ?></small>
                                 <?php endif; ?>
                             </div>
@@ -532,7 +568,7 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                         </div>
                         <div class="col-md-2">
                             <div class="field-label">Signature</div>
-                            <div class="field-value"><?php echo val($r['candidate_signature']); ?></div>
+                            <div class="field-value" style="color:#1a237e;font-style:italic;font-family:'Segoe Script','Brush Script MT',cursive,sans-serif;font-size:1.15rem;word-wrap:break-word;white-space:pre-wrap;"><?php echo val($r['candidate_signature']); ?></div>
                         </div>
                         <?php if (!empty($r['signature_image'])): ?>
                         <div class="col-md-3">
@@ -551,9 +587,16 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                 </div>
 
                 <!-- UPLOADED DOCUMENTS -->
-                <?php if (!empty($photos)): ?>
-                <div class="sec-header">UPLOADED DOCUMENTS</div>
+                <div class="sec-header d-flex justify-content-between align-items-center">
+                    <span>UPLOADED DOCUMENTS</span>
+                    <button type="button" class="btn btn-sm btn-light no-print" data-bs-toggle="modal" data-bs-target="#uploadDocModal">
+                        <i class="ti ti-upload me-1"></i>Upload Doc
+                    </button>
+                </div>
                 <div class="sec-body">
+                    <?php if (empty($photos)): ?>
+                    <p class="text-muted small mb-0">No documents uploaded yet.</p>
+                    <?php else: ?>
                     <div class="d-flex flex-wrap gap-3">
                         <?php foreach ($photos as $photo):
                             $is_obj   = is_array($photo);
@@ -593,8 +636,8 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                         </a>
                         <?php endforeach; ?>
                     </div>
+                    <?php endif; ?>
                 </div>
-                <?php endif; ?>
 
                 </div><!-- /nca-form-wrap -->
 
@@ -606,14 +649,28 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                     <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#raiseQueryModal">
                         <i class="ti ti-message-report me-1"></i>Raise Query
                     </button>
-                    <?php if ($r['status'] === 'complete'): ?>
+                    <?php if ($r['status'] === 'complete' || $r['updated_status'] === 'completed'): ?>
                     <span class="badge bg-success fs-12 px-3 py-2">
                         <i class="ti ti-circle-check me-1"></i>Enrolment Completed
                     </span>
+                    <?php elseif ($r['status'] === 'cancelled' || $r['updated_status'] === 'cancelled'): ?>
+                    <span class="badge bg-danger fs-12 px-3 py-2 me-2">
+                        <i class="ti ti-x me-1"></i>Enrolment Cancelled
+                    </span>
+                    <?php if (@$_SESSION['user_type'] == 1 || @$_SESSION['user_type'] == 2): ?>
+                    <a href="enrolment_reactivate.php?id=<?php echo $id; ?>&return_to=view" class="btn btn-success" onclick="return confirm('Reactivate / Reaccept this cancelled enrolment for admission?')">
+                        <i class="ti ti-rotate-clockwise me-1"></i>Reactivate / Reaccept Enrolment
+                    </a>
+                    <?php endif; ?>
                     <?php else: ?>
                     <button type="button" class="btn btn-success" id="completeEnrolBtn">
                         <i class="ti ti-check me-1"></i>Complete Enrolment
                     </button>
+                    <?php endif; ?>
+                    <?php if ((int)@$_SESSION['user_type'] === 1 && $r['status'] !== 'cancelled' && $r['updated_status'] !== 'cancelled'): ?>
+                    <a href="enrolment_cancel.php?id=<?php echo $id; ?>&return_to=view" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to cancel this enrolment?')">
+                        <i class="ti ti-x me-1"></i>Cancel Enrolment
+                    </a>
                     <?php endif; ?>
                 </div>
 
@@ -648,6 +705,44 @@ $photos = json_decode($r['photo_paths'] ?? '[]', true) ?: [];
                                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                                 <button type="button" class="btn btn-warning" id="query_submit_btn">
                                     <i class="ti ti-send me-1"></i>Submit Query
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Upload Doc Modal -->
+                <div class="modal fade" id="uploadDocModal" tabindex="-1" aria-labelledby="uploadDocModalLabel" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="uploadDocModalLabel">
+                                    <i class="ti ti-upload me-1 text-primary"></i>Upload Doc
+                                </h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div id="doc_rows_container">
+                                    <div class="doc-upload-row d-flex gap-2 align-items-start mb-2">
+                                        <div class="flex-grow-1">
+                                            <input type="text" class="form-control form-control-sm doc-name-input mb-1" placeholder="Document name (e.g. Passport)">
+                                            <input type="file" class="form-control form-control-sm doc-file-input"
+                                                   accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
+                                        </div>
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-doc-row" title="Remove" style="margin-top:2px;">
+                                            <i class="ti ti-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="add_doc_row_btn">
+                                    <i class="ti ti-plus me-1"></i>Add Another Document
+                                </button>
+                                <div id="doc_upload_feedback" class="d-none mt-3"></div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="button" class="btn btn-primary" id="doc_upload_submit_btn">
+                                    <i class="ti ti-upload me-1"></i>Upload
                                 </button>
                             </div>
                         </div>
@@ -709,6 +804,85 @@ $(function(){
     $('#raiseQueryModal').on('hidden.bs.modal', function(){
         $('#query_subject, #query_message').val('').removeClass('is-invalid');
         $('#query_feedback').addClass('d-none').text('');
+    });
+
+    // Upload Doc — add another name+file row
+    $('#add_doc_row_btn').on('click', function(){
+        var $row = $('.doc-upload-row').first().clone();
+        $row.find('.doc-name-input').val('');
+        $row.find('.doc-file-input').val('').removeClass('is-invalid');
+        $('#doc_rows_container').append($row);
+    });
+
+    // Upload Doc — remove a row (always keep at least one)
+    $('#doc_rows_container').on('click', '.remove-doc-row', function(){
+        if ($('.doc-upload-row').length > 1) {
+            $(this).closest('.doc-upload-row').remove();
+        } else {
+            $(this).closest('.doc-upload-row').find('.doc-name-input').val('');
+            $(this).closest('.doc-upload-row').find('.doc-file-input').val('').removeClass('is-invalid');
+        }
+    });
+
+    // Upload Doc — submit all rows
+    $('#doc_upload_submit_btn').on('click', function(){
+        var $fb        = $('#doc_upload_feedback');
+        var formData   = new FormData();
+        var fileCount  = 0;
+
+        $('.doc-file-input').removeClass('is-invalid');
+        $fb.addClass('d-none').removeClass('alert alert-danger alert-success').text('');
+
+        $('.doc-upload-row').each(function(){
+            var fileEl = $(this).find('.doc-file-input')[0];
+            var name   = $(this).find('.doc-name-input').val().trim();
+            if (fileEl.files && fileEl.files.length) {
+                formData.append('documents[]', fileEl.files[0]);
+                formData.append('doc_names[]', name);
+                fileCount++;
+            }
+        });
+
+        if (!fileCount) {
+            $('.doc-file-input').addClass('is-invalid');
+            $fb.removeClass('d-none alert-success').addClass('alert alert-danger').text('Please choose at least one file to upload.');
+            return;
+        }
+
+        formData.append('action', 'upload_enrolment_document');
+        formData.append('enrolment_id', <?php echo $r['id']; ?>);
+
+        var $btn = $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Uploading…');
+
+        $.ajax({
+            url: 'includes/datacontrol.php',
+            method: 'POST',
+            data: formData,
+            contentType: false,
+            processData: false,
+            dataType: 'json',
+            success: function(res){
+                if (res.success) {
+                    window.location.reload();
+                } else {
+                    $fb.removeClass('d-none alert-success').addClass('alert alert-danger').text(res.message || 'Failed to upload document(s).');
+                }
+            },
+            error: function(){
+                $fb.removeClass('d-none alert-success').addClass('alert alert-danger').text('Server error. Please try again.');
+            },
+            complete: function(){
+                $btn.prop('disabled', false).html('<i class="ti ti-upload me-1"></i>Upload');
+            }
+        });
+    });
+
+    // Clear upload modal state on close (collapse back to a single empty row)
+    $('#uploadDocModal').on('hidden.bs.modal', function(){
+        $('#doc_rows_container .doc-upload-row:gt(0)').remove();
+        $('#doc_rows_container .doc-name-input').val('');
+        $('#doc_rows_container .doc-file-input').val('').removeClass('is-invalid');
+        $('#doc_upload_feedback').addClass('d-none').text('');
     });
 
     // Complete Enrolment

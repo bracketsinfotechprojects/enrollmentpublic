@@ -186,7 +186,7 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                             </div>
                                             <div class="col-md-6 mb-3">
                                                 <label class="form-label">Emergency Mobile Number <span class="text-danger">*</span></label>
-                                                <input type="text" class="form-control" id="em_mobile_num" name="em_mobile_num" required />
+                                                <input type="text" class="form-control" id="em_mobile_num" name="em_mobile_num" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10);" required />
                                                 <div class="error-feedback">Please enter Emergency Mobile.</div>
                                             </div>
                                         </div>
@@ -220,8 +220,8 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                                 <div class="error-feedback">Please select.</div>
                                             </div>
                                             <div class="col-md-6 mb-3 lan_spoken_other_wrap" style="display:none;">
-                                                <label class="form-label">Language Spoken (at Home)</label>
-                                                <input type="text" class="form-control" id="lan_spoken_other" name="lan_spoken_other" placeholder="Specify language" />
+                                                <label class="form-label">Language Spoken (at Home) <span class="text-muted" style="font-weight:normal;font-size:0.8rem;">(Maximum 30 characters)</span></label>
+                                                <input type="text" class="form-control" id="lan_spoken_other" name="lan_spoken_other" maxlength="30" placeholder="Specify language" />
                                             </div>
                                             <div class="col-md-12 mb-3">
                                                 <label class="form-label">Are you Aboriginal and/or Torres Strait Islander? <span class="text-danger">*</span></label>
@@ -317,7 +317,7 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                                 <label class="form-label">Choose A Qualification <span class="text-danger">*</span></label>
                                                 <select name="courses" id="courses" class="form-control selectpicker" data-live-search="true" title="-- Select course(s) --" multiple>
                                                     <?php while ($c = mysqli_fetch_array($courses)) { ?>
-                                                        <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($c['course_sname'] . ' - ' . $c['course_name']); ?></option>
+                                                        <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($c['course_name'] . '-' . $c['course_sname']); ?></option>
                                                     <?php } ?>
                                                 </select>
                                                 <div class="error-feedback">Please select at least one course.</div>

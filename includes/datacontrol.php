@@ -247,7 +247,7 @@ if(isset($_POST['get_enquiry_status_template']) && isset($_POST['status_code']))
                         }
                         if(count($intIds)){
                             $idList = implode(',', $intIds);
-                            $crs = mysqli_query($connection, "SELECT CONCAT(course_sname,' ',course_name) AS nm FROM courses WHERE course_id IN ($idList) AND course_status!=1 ORDER BY course_sname, course_name");
+                            $crs = mysqli_query($connection, "SELECT CONCAT(course_name,'-',course_sname) AS nm FROM courses WHERE course_id IN ($idList) AND course_status!=1 ORDER BY course_sname, course_name");
                             $names = array();
                             if($crs){
                                 while($cr = mysqli_fetch_assoc($crs)){
@@ -335,7 +335,7 @@ if(isset($_POST['send_enquiry_status_email']) && isset($_POST['enquiry_id']) && 
                 }
                 if(count($intIds)){
                     $idList = implode(',', $intIds);
-                    $crs = mysqli_query($connection, "SELECT CONCAT(course_sname,' ',course_name) AS nm FROM courses WHERE course_id IN ($idList) AND course_status!=1 ORDER BY course_sname, course_name");
+                    $crs = mysqli_query($connection, "SELECT CONCAT(course_name,'-',course_sname) AS nm FROM courses WHERE course_id IN ($idList) AND course_status!=1 ORDER BY course_sname, course_name");
                     $names = array();
                     if($crs){
                         while($cr = mysqli_fetch_assoc($crs)){
@@ -1152,18 +1152,42 @@ if(mysqli_query($connection,"UPDATE student_enquiry SET `st_name`='$studentName'
 
 }
 
+/** CSRF check for AJAX posts that send csrf_token (token is created in view_enquiries.php) */
+if(!function_exists('crm_csrf_valid')){
+    function crm_csrf_valid(){
+        $t = isset($_POST['csrf_token']) ? (string)$_POST['csrf_token'] : '';
+        return !empty($_SESSION['csrf_token']) && $t !== '' && hash_equals((string)$_SESSION['csrf_token'], $t);
+    }
+}
+
 if(@$_POST['formName']=='delete_enq'){
-    $tableName = isset($_POST['tableName']) ? $_POST['tableName'] : '';
+    $tableName = isset($_POST['tableName']) ? (string)$_POST['tableName'] : '';
+    $colPrefixIn = isset($_POST['colPrefix']) ? (string)$_POST['colPrefix'] : '';
+    // Only these table/prefix pairs are soft-deleted through this handler
+    $delete_enq_allowed = array('student_enquiry'=>'st', 'followup_calls'=>'flw', 'counseling_details'=>'counsil');
+    if(!isset($_SESSION['user_id']) || !isset($delete_enq_allowed[$tableName]) || $delete_enq_allowed[$tableName] !== $colPrefixIn){
+        echo 0;
+        exit;
+    }
     // Enquiry soft-delete: admins only (staff cannot delete enquiries)
     if($tableName === 'student_enquiry' && (int)@$_SESSION['user_type'] !== 1){
         echo 0;
         exit;
     }
-    $enq_id=$_POST['eq_id'];
-    $note=$_POST['note'];
-    $primId=$_POST['colPrefix'].'_id';
-    $delColName=$_POST['colPrefix'].'_delete_note';
-    $colPrefix=$_POST['colPrefix'].'_enquiry_status';
+    // Callers that send a token (View Enquiries) must send a valid one
+    if(isset($_POST['csrf_token']) && !crm_csrf_valid()){
+        echo 0;
+        exit;
+    }
+    $enq_id=(int)$_POST['eq_id'];
+    $note=mysqli_real_escape_string($connection, trim((string)@$_POST['note']));
+    if($enq_id <= 0){
+        echo 0;
+        exit;
+    }
+    $primId=$colPrefixIn.'_id';
+    $delColName=$colPrefixIn.'_delete_note';
+    $colPrefix=$colPrefixIn.'_enquiry_status';
 
     $deleted_enq_email = '';
     if($tableName === 'student_enquiry'){
@@ -1188,6 +1212,10 @@ if(@$_POST['formName']=='bulk_delete_enquiry'){
     header('Content-Type: application/json; charset=utf-8');
     if(!isset($_SESSION['user_id']) || (int)@$_SESSION['user_type'] !== 1){
         echo json_encode(array('ok'=>0, 'error'=>'forbidden'));
+        exit;
+    }
+    if(!crm_csrf_valid()){
+        echo json_encode(array('ok'=>0, 'error'=>'csrf'));
         exit;
     }
     $note = isset($_POST['note']) ? mysqli_real_escape_string($connection, trim((string)$_POST['note'])) : '';
@@ -1232,7 +1260,7 @@ if(@$_POST['formName']=='bulk_delete_enquiry'){
 }
 
 if(@$_POST['formName']=='process_to_lln'){
-    if(!isset($_SESSION['user_id']) || (int)@$_SESSION['user_type'] !== 1){
+    if(!isset($_SESSION['user_id']) || (int)@$_SESSION['user_type'] !== 1 || !crm_csrf_valid()){
         echo '0';
         exit;
     }
@@ -1330,7 +1358,7 @@ if(mysqli_num_rows($filterQueryget)!=0){
         $coursesName='<div class="td_scroll_height">';
         foreach($coursesNames as $value){
             $courses=mysqli_fetch_array(mysqli_query($connection,"SELECT * from courses where course_status!=1 AND course_id=".$value));
-            $coursesName.= $courses['course_sname'].'-'.$courses['course_name']." , <br>"; 
+            $coursesName.= $courses['course_name'] . '-' . $courses['course_sname']." , <br>"; 
         }
 
         $st_states=['--select--','NSW - New South Wales','VIC - Victoria','ACT - Australian Capital Territory','NT - Northern Territoy','WA - Western Australia','QLD - Queensland','SA - South Australia','TAS - Tasmania'];
@@ -1521,7 +1549,7 @@ if(@$_POST['formName']=='followup_call'){
                 //                     $ids = json_decode($er['st_course'], true);
                 //                     if(is_array($ids) && count($ids)){
                 //                         $cid = (int)$ids[0];
-                //                         $cr = @mysqli_fetch_array(mysqli_query($connection, "SELECT CONCAT(course_sname,' ',course_name) AS nm FROM courses WHERE course_id=$cid AND course_status!=1 LIMIT 1"));
+                //                         $cr = @mysqli_fetch_array(mysqli_query($connection, "SELECT CONCAT(course_name,'-',course_sname) AS nm FROM courses WHERE course_id=$cid AND course_status!=1 LIMIT 1"));
                 //                         if($cr && !empty($cr['nm'])) $course_name = $cr['nm'];
                 //                     }
                 //                 }
@@ -1615,7 +1643,7 @@ if(@$_POST['formName']=='followup_call'){
                 //                     $ids = json_decode($er['st_course'], true);
                 //                     if(is_array($ids) && count($ids)){
                 //                         $cid = (int)$ids[0];
-                //                         $cr = @mysqli_fetch_array(mysqli_query($connection, "SELECT CONCAT(course_sname,' ',course_name) AS nm FROM courses WHERE course_id=$cid AND course_status!=1 LIMIT 1"));
+                //                         $cr = @mysqli_fetch_array(mysqli_query($connection, "SELECT CONCAT(course_name,'-',course_sname) AS nm FROM courses WHERE course_id=$cid AND course_status!=1 LIMIT 1"));
                 //                         if($cr && !empty($cr['nm'])) $course_name = $cr['nm'];
                 //                     }
                 //                 }
@@ -1933,7 +1961,7 @@ if(mysqli_num_rows($filterQueryget)!=0){
         $coursesName='<div class="td_scroll_height">';
         foreach($coursesNames as $value){
             $courses=mysqli_fetch_array(mysqli_query($connection,"SELECT * from courses where course_status!=1 AND course_id=".$value));
-            $coursesName.= $courses['course_sname'].'-'.$courses['course_name']." , <br>"; 
+            $coursesName.= $courses['course_name'] . '-' . $courses['course_sname']." , <br>"; 
         }
 
         $st_states=['--select--','NSW - New South Wales','VIC - Victoria','ACT - Australian Capital Territory','NT - Northern Territoy','WA - Western Australia','QLD - Queensland','SA - South Australia','TAS - Tasmania'];
@@ -2313,7 +2341,7 @@ if (@$_POST['formName'] == 'student_enrols_online') {
         $names = array();
         foreach ($courses as $cid) {
             $r = mysqli_fetch_array(mysqli_query($connection, "SELECT course_sname, course_name FROM courses WHERE course_id=" . (int)$cid));
-            if ($r) $names[] = $r['course_sname'] . '-' . $r['course_name'];
+            if ($r) $names[] = $r['course_name'] . '-' . $r['course_sname'];
         }
         $coursesDisplay = implode(', ', $names);
     }
@@ -2352,6 +2380,17 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
     if ($mac && mysqli_num_rows($mac) === 0) {
         mysqli_query($connection, "ALTER TABLE enrolment_form_new ADD COLUMN map_address TEXT DEFAULT NULL AFTER stu_state");
     }
+
+    $qad_check = mysqli_query($connection, "SHOW COLUMNS FROM enrolment_form_new LIKE 'qualification_attained_detail'");
+    if ($qad_check && mysqli_num_rows($qad_check) === 0) {
+        mysqli_query($connection, "ALTER TABLE enrolment_form_new ADD COLUMN qualification_attained_detail TEXT DEFAULT NULL AFTER qualification_attained");
+    }
+
+    // Auto-add study_reason_multi column if missing
+    $srm_check = mysqli_query($connection, "SHOW COLUMNS FROM enrolment_form_new LIKE 'study_reason_multi'");
+    if ($srm_check && mysqli_num_rows($srm_check) === 0) {
+        mysqli_query($connection, "ALTER TABLE enrolment_form_new ADD COLUMN study_reason_multi TEXT DEFAULT NULL AFTER study_reason");
+    }
     ob_clean();
     header('Content-Type: application/json');
 
@@ -2378,6 +2417,309 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
         echo json_encode(array('success' => false, 'message' => 'Please enter a valid email address.'));
         exit;
     }
+
+    // First Name, Last Name, and Date of Birth mandatory checks
+    $given_name_check = trim($raw['given_name'] ?? ($raw['first_name'] ?? ''));
+    $surname_check    = trim($raw['surname'] ?? ($raw['last_name'] ?? ''));
+    $dob_check        = trim($raw['dob'] ?? '');
+    if ($given_name_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'First Name is required.'));
+        exit;
+    }
+    if ($surname_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'Last Name is required.'));
+        exit;
+    }
+    // Strict Date of Birth validation
+    $dob_dobj = null;
+    if (preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', $dob_check, $m)) {
+        if (checkdate((int)$m[2], (int)$m[1], (int)$m[3])) {
+            $dob_dobj = DateTime::createFromFormat('d/m/Y', $dob_check);
+        }
+    } elseif (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dob_check, $m)) {
+        if (checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+            $dob_dobj = DateTime::createFromFormat('Y-m-d', $dob_check);
+        }
+    }
+    if (!$dob_dobj) {
+        echo json_encode(array('success' => false, 'message' => 'Please enter a valid Date of Birth.'));
+        exit;
+    }
+    $dob_today = new DateTime('today');
+    if ($dob_dobj > $dob_today) {
+        echo json_encode(array('success' => false, 'message' => 'Date of Birth cannot be in the future.'));
+        exit;
+    }
+    $dob_age = $dob_today->diff($dob_dobj)->y;
+    if ($dob_age < 10 || $dob_age > 100) {
+        echo json_encode(array('success' => false, 'message' => 'Please enter a valid Date of Birth. Age must be between 10 and 100 years.'));
+        exit;
+    }
+    $dob_valid_sql = $dob_dobj->format('Y-m-d');
+
+    // Postcode validation (numbers only, exactly 4 digits)
+    $post_code_raw = trim((string)($raw['post_code'] ?? ''));
+    if (!preg_match('/^\d{4}$/', $post_code_raw)) {
+        echo json_encode(array('success' => false, 'message' => 'Postcode must be exactly 4 digits.'));
+        exit;
+    }
+
+    // Street address, suburb, state (Batch 1 compulsory)
+    $street_check = trim((string)($raw['street_details'] ?? ''));
+    if ($street_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'Street address is required.'));
+        exit;
+    }
+    $suburb_check = trim((string)($raw['sub_urb'] ?? ''));
+    if ($suburb_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'Suburb is required.'));
+        exit;
+    }
+    $state_check = trim((string)($raw['stu_state'] ?? ''));
+    $valid_states = ['ACT','NSW','NT','QLD','SA','TAS','VIC','WA','OTHER','Overseas/Other'];
+    if ($state_check === '' || !in_array($state_check, $valid_states)) {
+        echo json_encode(array('success' => false, 'message' => 'Please select a valid state.'));
+        exit;
+    }
+
+    // Mobile number mandatory check (8 to 15 digits with optional leading +)
+    $mobile_num_raw = trim((string)($raw['mobile_num'] ?? ''));
+    $mobile_num_clean = preg_replace('/[\s\-\(\)\.]/', '', $mobile_num_raw);
+    if ($mobile_num_clean === '') {
+        echo json_encode(array('success' => false, 'message' => 'Mobile number is required.'));
+        exit;
+    }
+    if (!preg_match('/^\+?[0-9]{8,15}$/', $mobile_num_clean)) {
+        echo json_encode(array('success' => false, 'message' => 'Please enter a valid mobile number (8 to 15 digits).'));
+        exit;
+    }
+
+    // Optional work and home phone (8 to 15 digits IF filled)
+    $work_phone_raw = trim((string)($raw['work_phone'] ?? ''));
+    $work_phone_clean = preg_replace('/[\s\-\(\)\.]/', '', $work_phone_raw);
+    if ($work_phone_clean !== '' && !preg_match('/^\+?[0-9]{8,15}$/', $work_phone_clean)) {
+        echo json_encode(array('success' => false, 'message' => 'Please enter a valid work phone (8 to 15 digits).'));
+        exit;
+    }
+
+    $home_phone_raw = trim((string)($raw['home_phone'] ?? ''));
+    $home_phone_clean = preg_replace('/[\s\-\(\)\.]/', '', $home_phone_raw);
+    if ($home_phone_clean !== '' && !preg_match('/^\+?[0-9]{8,15}$/', $home_phone_clean)) {
+        echo json_encode(array('success' => false, 'message' => 'Please enter a valid home phone (8 to 15 digits).'));
+        exit;
+    }
+
+    // Emergency contact details (toggleable via $ENFORCE_EMERGENCY_CONTACTS)
+    $ENFORCE_EMERGENCY_CONTACTS = true;
+    if ($ENFORCE_EMERGENCY_CONTACTS) {
+        $em_name_check = trim((string)($raw['em_full_name'] ?? ''));
+        $em_rel_check  = trim((string)($raw['em_relation'] ?? ''));
+        $em_mob_raw    = trim((string)($raw['em_mobile_num'] ?? ''));
+        $em_mob_clean  = preg_replace('/[\s\-\(\)\.]/', '', $em_mob_raw);
+        if ($em_name_check === '') {
+            echo json_encode(array('success' => false, 'message' => 'Emergency contact full name is required.'));
+            exit;
+        }
+        if ($em_rel_check === '') {
+            echo json_encode(array('success' => false, 'message' => 'Relationship to emergency contact is required.'));
+            exit;
+        }
+        if ($em_mob_clean === '') {
+            echo json_encode(array('success' => false, 'message' => 'Emergency mobile number is required.'));
+            exit;
+        }
+        if (!preg_match('/^[0-9]{10}$/', $em_mob_clean)) {
+            echo json_encode(array('success' => false, 'message' => 'Emergency Mobile must be 10 digits.'));
+            exit;
+        }
+    }
+
+    // Batch 2: USI
+    $usi_check = trim((string)($raw['usi_id'] ?? ($raw['usi'] ?? '')));
+    if (!preg_match('/^[A-Za-z0-9]{10}$/', $usi_check)) {
+        echo json_encode(array('success' => false, 'message' => 'USI is required and must be exactly 10 alphanumeric characters.'));
+        exit;
+    }
+
+    // Batch 2: Gender
+    $gender_check_val = intval($raw['gender_check'] ?? 0);
+    if (!in_array($gender_check_val, [1, 2, 3])) {
+        echo json_encode(array('success' => false, 'message' => 'Please select your gender.'));
+        exit;
+    }
+
+    // Batch 2: Country of Birth & City of Birth
+    $birth_country_check = trim((string)($raw['birth_country'] ?? ($raw['country_of_birth'] ?? '')));
+    if ($birth_country_check === '' || $birth_country_check === '-- Select Country --') {
+        echo json_encode(array('success' => false, 'message' => 'Please select your country of birth.'));
+        exit;
+    }
+    $city_of_birth_check = trim((string)($raw['city_of_birth'] ?? ''));
+    if ($city_of_birth_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'City of birth is required.'));
+        exit;
+    }
+
+    // Batch 2: Indigenous Origin
+    $origin_check_val = intval($raw['origin'] ?? 0);
+    if (!in_array($origin_check_val, [1, 2, 3, 4])) {
+        echo json_encode(array('success' => false, 'message' => 'Please select your Indigenous origin status.'));
+        exit;
+    }
+
+    // Batch 2: Language Spoken other than English
+    $lan_spoken_check_val = intval($raw['lan_spoken'] ?? 0);
+    if (!in_array($lan_spoken_check_val, [1, 2])) {
+        echo json_encode(array('success' => false, 'message' => 'Please indicate whether you speak a language other than English.'));
+        exit;
+    }
+
+    // English literacy (read, write and understand English)
+    $eng_rw_val = intval($raw['english_read_write'] ?? 0);
+    if (!in_array($eng_rw_val, [1, 2])) {
+        $eng_raw_str = trim((string)($raw['english_read_write'] ?? ($raw['english_literacy'] ?? '')));
+        if ($eng_raw_str === 'Yes') $eng_rw_val = 1;
+        elseif ($eng_raw_str === 'No') $eng_rw_val = 2;
+    }
+    if (!in_array($eng_rw_val, [1, 2])) {
+        echo json_encode(array('success' => false, 'message' => 'Please select whether you can read, write and understand English.'));
+        exit;
+    }
+
+    // Batch 2: Disability
+    $disability_check_val = intval($raw['disability'] ?? 0);
+    if (!in_array($disability_check_val, [1, 2])) {
+        echo json_encode(array('success' => false, 'message' => 'Please indicate whether you have a disability.'));
+        exit;
+    }
+
+    // Batch 2: Highest School Level
+    $highest_school_val = intval($raw['highest_school'] ?? 0);
+    if (!in_array($highest_school_val, [1, 2, 3, 4, 5, 6])) {
+        echo json_encode(array('success' => false, 'message' => 'Please select your highest completed school level.'));
+        exit;
+    }
+
+    // Batch 2: Still in Secondary School
+    $sec_school_val = intval($raw['sec_school'] ?? 0);
+    if (!in_array($sec_school_val, [1, 2])) {
+        echo json_encode(array('success' => false, 'message' => 'Please indicate whether you are still enrolled in secondary school.'));
+        exit;
+    }
+
+    // Batch 2: Year Completed School (Rule 5: required unless Never attended school, code 6)
+    $year_school_check = trim((string)($raw['year_completed_school'] ?? ($raw['school_completion_year'] ?? '')));
+    if ($highest_school_val !== 6) {
+        if (!preg_match('/^\d{4}$/', $year_school_check)) {
+            echo json_encode(array('success' => false, 'message' => 'Please enter the year you completed school (4 digits).'));
+            exit;
+        }
+    }
+
+    // Batch 2: Employment Status
+    $emp_status_val = intval($raw['emp_status'] ?? 0);
+    if (!in_array($emp_status_val, [1, 2, 3, 4, 5, 6, 7, 8])) {
+        echo json_encode(array('success' => false, 'message' => 'Please select your employment status.'));
+        exit;
+    }
+
+    // Batch 2: Mode of Delivery
+    $mode_delivery_check = trim((string)($raw['mode_delivery'] ?? ($raw['mode_of_delivery'] ?? '')));
+    $valid_modes = ['Classroom', 'Online', 'Online (Virtual)', 'Blended', 'Workplace', 'Workplace Based'];
+    if ($mode_delivery_check === '' || !in_array($mode_delivery_check, $valid_modes)) {
+        echo json_encode(array('success' => false, 'message' => 'Please select your preferred mode of delivery.'));
+        exit;
+    }
+
+    // Batch 3 & Item 10: Conditional - Language spoken other than English
+    if ($lan_spoken_check_val === 1) {
+        $lan_other_check = trim((string)($raw['lan_spoken_other'] ?? ($raw['language_spoken'] ?? '')));
+        if ($lan_other_check === '') {
+            echo json_encode(array('success' => false, 'message' => 'Please specify the language spoken.'));
+            exit;
+        }
+        if (mb_strlen($lan_other_check) > 30) {
+            echo json_encode(array('success' => false, 'message' => 'Language Spoken must be 30 characters or fewer.'));
+            exit;
+        }
+    }
+
+    // Batch 3: Conditional - Disability types
+    if ($disability_check_val === 1) {
+        $dis_types_check = $raw['st_disability_type'] ?? ($raw['disability_types'] ?? []);
+        $has_dt = false;
+        if (is_array($dis_types_check)) {
+            $has_dt = count(array_filter($dis_types_check, function($v){ return $v !== '' && $v !== null; })) > 0;
+        } else {
+            $has_dt = trim((string)$dis_types_check) !== '';
+        }
+        if (!$has_dt) {
+            echo json_encode(array('success' => false, 'message' => 'Please select at least one disability type.'));
+            exit;
+        }
+    }
+
+    // Batch 3: Conditional - Additional support
+    $add_sup_check = intval($raw['additional_support'] ?? 0);
+    if ($add_sup_check === 2) {
+        $sup_spec_check = trim((string)($raw['additional_support_specify'] ?? ($raw['support_details'] ?? '')));
+        if ($sup_spec_check === '') {
+            echo json_encode(array('success' => false, 'message' => 'Please specify the additional support required.'));
+            exit;
+        }
+    }
+
+    // Batch 3: Conditional - Postal address (when postal_same_as_above is 0 / Enter below)
+    if (isset($raw['postal_same_as_above']) && strval($raw['postal_same_as_above']) === '0') {
+        $postal_addr_check = trim((string)($raw['postal_address'] ?? ''));
+        if ($postal_addr_check === '') {
+            echo json_encode(array('success' => false, 'message' => 'Please enter your postal address.'));
+            exit;
+        }
+    }
+
+    // Batch 3: Declarations
+    if (intval($raw['usi_declaration'] ?? 0) !== 1) {
+        echo json_encode(array('success' => false, 'message' => 'Please confirm the USI declaration.'));
+        exit;
+    }
+    if (intval($raw['privacy_declaration'] ?? 0) !== 1) {
+        echo json_encode(array('success' => false, 'message' => 'Please confirm the Privacy declaration.'));
+        exit;
+    }
+    if (intval($raw['refund_declaration'] ?? 0) !== 1) {
+        echo json_encode(array('success' => false, 'message' => 'Please confirm the Fees and Refund declaration.'));
+        exit;
+    }
+    if (intval($raw['candidate_declaration'] ?? 0) !== 1) {
+        echo json_encode(array('success' => false, 'message' => 'Please confirm the Candidate declaration.'));
+        exit;
+    }
+
+    // Batch 3: Candidate Full Name and Date
+    $cfn_check = trim((string)($raw['candidate_full_name'] ?? ''));
+    if ($cfn_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'Candidate full name is required.'));
+        exit;
+    }
+    $cdate_check = trim((string)($raw['candidate_date'] ?? ($raw['declaration_date'] ?? '')));
+    if ($cdate_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'Candidate declaration date is required.'));
+        exit;
+    }
+
+    // Items 11 & 12: Candidate Signature (Mandatory typed signature, word & char limit)
+    $csig_check = trim((string)($raw['candidate_signature'] ?? ($raw['signature'] ?? '')));
+    if ($csig_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'Signature of the candidate is required.'));
+        exit;
+    }
+    $csig_words = preg_split('/\s+/', $csig_check, -1, PREG_SPLIT_NO_EMPTY);
+    if (count($csig_words) > 20 || mb_strlen($csig_check) > 150) {
+        echo json_encode(array('success' => false, 'message' => 'Signature must not exceed 20 words (maximum 150 characters).'));
+        exit;
+    }
+
 
     // Submitter info from session
     $sess_type = @$_SESSION['user_type'];
@@ -2430,24 +2772,24 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
 
     // Sanitize all fields
     $qualification_code_title    = mysqli_real_escape_string($connection, $d('qualification_code_title'));
-    $usi_id                      = mysqli_real_escape_string($connection, $d('usi_id'));
+    $usi_id                      = mysqli_real_escape_string($connection, strtoupper($d('usi_id')));
     $given_name                  = mysqli_real_escape_string($connection, $d('given_name'));
     $surname                     = mysqli_real_escape_string($connection, $d('surname'));
     $age_declaration_18          = $di('age_declaration_18');
-    $dob                         = mysqli_real_escape_string($connection, $d('dob'));
+    $dob                         = mysqli_real_escape_string($connection, $dob_valid_sql);
     $gender_check                = $di('gender_check');
 
     $street_details              = mysqli_real_escape_string($connection, $d('street_details'));
-    $post_code                   = mysqli_real_escape_string($connection, $d('post_code'));
+    $post_code                   = mysqli_real_escape_string($connection, $post_code_raw);
     $sub_urb                     = mysqli_real_escape_string($connection, $d('sub_urb'));
     $stu_state                   = mysqli_real_escape_string($connection, $d('stu_state'));
     $map_address                 = mysqli_real_escape_string($connection, $d('map_address'));
     $postal_same_as_above        = $d('postal_same_as_above') !== '' ? $di('postal_same_as_above') : 0;
     $postal_address              = mysqli_real_escape_string($connection, $d('postal_address'));
     $english_read_write          = $di('english_read_write');
-    $mobile_num                  = mysqli_real_escape_string($connection, $d('mobile_num'));
-    $work_phone                  = mysqli_real_escape_string($connection, $d('work_phone'));
-    $home_phone                  = mysqli_real_escape_string($connection, $d('home_phone'));
+    $mobile_num                  = mysqli_real_escape_string($connection, $mobile_num_clean);
+    $work_phone                  = mysqli_real_escape_string($connection, $work_phone_clean);
+    $home_phone                  = mysqli_real_escape_string($connection, $home_phone_clean);
     $email_address               = mysqli_real_escape_string($connection, $d('emailAddress'));
     $em_full_name                = mysqli_real_escape_string($connection, $d('em_full_name'));
     $em_relation                 = mysqli_real_escape_string($connection, $d('em_relation'));
@@ -2464,6 +2806,31 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
                                     ? implode(',', array_map('intval', $raw['st_disability_type'])) : '';
     $st_disability_type          = mysqli_real_escape_string($connection, $st_disability_type_raw);
     $disability_type_other       = mysqli_real_escape_string($connection, $d('disability_type_other'));
+
+        // Language Spoken validation (CR-UAT: 30 chars max)
+    if ($lan_spoken == 1) {
+        $lan_other_raw = trim((string)$d('lan_spoken_other'));
+        if ($lan_other_raw === '') {
+            echo json_encode(array('success' => false, 'message' => 'Please specify the language spoken.'));
+            exit;
+        } elseif (mb_strlen($lan_other_raw) > 30) {
+            echo json_encode(array('success' => false, 'message' => 'Language Spoken must be 30 characters or fewer.'));
+            exit;
+        }
+    }
+
+    // Emergency Mobile validation (CR-UAT: 10 digits; allow legacy unless edited)
+    $em_mob_check = trim((string)$d('em_mobile_num'));
+    if ($em_mob_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'Emergency mobile number is required.'));
+        exit;
+    } elseif (!preg_match('/^[0-9]{10}$/', $em_mob_check)) {
+        $old_row = mysqli_fetch_assoc(mysqli_query($connection, "SELECT em_mobile_num FROM enrolment_form_new WHERE id = $enrolment_id LIMIT 1"));
+        if ($em_mob_check !== trim((string)($old_row['em_mobile_num'] ?? ''))) {
+            echo json_encode(array('success' => false, 'message' => 'Emergency Mobile must be 10 digits.'));
+            exit;
+        }
+    }
 
     $highest_school              = $di('highest_school');
     $sec_school                  = $di('sec_school');
@@ -2483,10 +2850,24 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
     $qual_none                   = $di('qual_none');
     $qualification_attained      = mysqli_real_escape_string($connection, $d('qualification_attained'));
 
+    // Build per-qualification attained detail JSON from the new independent radio groups
+    $qual_attained_detail = array();
+    foreach (['cert1','cert2','cert3','cert4','diploma','adv_diploma','bachelor','other'] as $qk) {
+        $rv = $d('qualification_attained_' . $qk);
+        if ($rv !== '') {
+            $qual_attained_detail[$qk] = $rv;
+        }
+    }
+    $qualification_attained_detail_json = mysqli_real_escape_string($connection, json_encode($qual_attained_detail));
+
     $emp_status                  = $di('emp_status');
     $industry_of_work            = mysqli_real_escape_string($connection, $d('industry_of_work'));
 
-    $study_reason                = $di('study_reason');
+    $study_reason_ids             = isset($raw['study_reason']) && is_array($raw['study_reason'])
+                                     ? array_values(array_filter(array_map('intval', $raw['study_reason'])))
+                                     : ($di('study_reason') ? [$di('study_reason')] : []);
+    $study_reason                 = !empty($study_reason_ids) ? $study_reason_ids[0] : 0;
+    $study_reason_multi_json      = mysqli_real_escape_string($connection, json_encode($study_reason_ids));
     $study_reason_other          = mysqli_real_escape_string($connection, $d('study_reason_other'));
     $study_reason_text           = mysqli_real_escape_string($connection, $d('study_reason_text'));
     $cred_tansf                  = $di('cred_tansf');
@@ -2549,9 +2930,9 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
         highest_school, sec_school, year_completed_school, mode_delivery, courses,
         qual_cert1, qual_cert2, qual_cert3, qual_cert4,
         qual_diploma, qual_adv_diploma, qual_bachelor, qual_other, qual_none,
-        qualification_attained,
+         qualification_attained, qualification_attained_detail,
         emp_status, industry_of_work,
-        study_reason, study_reason_other, study_reason_text, cred_tansf,
+        study_reason, study_reason_multi, study_reason_other, study_reason_text, cred_tansf,
         computer_access, computer_literacy, numeracy_skills,
         additional_support, additional_support_specify,
         usi_declaration, privacy_declaration, refund_declaration,
@@ -2572,9 +2953,9 @@ if (@$_POST['formName'] == 'save_enrolment_form_new') {
         $highest_school, $sec_school, '$year_completed_school', '$mode_delivery', '$courses_json',
         $qual_cert1, $qual_cert2, $qual_cert3, $qual_cert4,
         $qual_diploma, $qual_adv_diploma, $qual_bachelor, $qual_other, $qual_none,
-        '$qualification_attained',
-        $emp_status, '$industry_of_work',
-        $study_reason, '$study_reason_other', '$study_reason_text', $cred_tansf,
+        '$qualification_attained', '$qualification_attained_detail_json',
+         $emp_status, '$industry_of_work',
+        $study_reason, '$study_reason_multi_json', '$study_reason_other', '$study_reason_text', $cred_tansf,
         $computer_access, '$computer_literacy', '$numeracy_skills',
         $additional_support, '$additional_support_specify',
         $usi_declaration, $privacy_declaration, $refund_declaration,
@@ -2614,6 +2995,18 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
         exit;
     }
 
+    // Auto-add qualification_attained_detail column if missing
+    $qad_check = mysqli_query($connection, "SHOW COLUMNS FROM enrolment_form_new LIKE 'qualification_attained_detail'");
+    if ($qad_check && mysqli_num_rows($qad_check) === 0) {
+        mysqli_query($connection, "ALTER TABLE enrolment_form_new ADD COLUMN qualification_attained_detail TEXT DEFAULT NULL AFTER qualification_attained");
+    }
+
+    // Auto-add study_reason_multi column if missing
+    $srm_check = mysqli_query($connection, "SHOW COLUMNS FROM enrolment_form_new LIKE 'study_reason_multi'");
+    if ($srm_check && mysqli_num_rows($srm_check) === 0) {
+        mysqli_query($connection, "ALTER TABLE enrolment_form_new ADD COLUMN study_reason_multi TEXT DEFAULT NULL AFTER study_reason");
+    }
+
     $raw = isset($_POST['details']) ? json_decode($_POST['details'], true) : array();
     if (!is_array($raw)) {
         echo json_encode(array('success' => false, 'message' => 'Invalid form data.'));
@@ -2627,11 +3020,155 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
         return isset($raw[$key]) ? (int)$raw[$key] : 0;
     };
 
+    // Staff edit of existing record: Non-blocking audit warnings (Requirement 8)
+    $warnings = [];
+
     $email_check = trim($raw['emailAddress'] ?? '');
-    if ($email_check === '' || !filter_var($email_check, FILTER_VALIDATE_EMAIL)) {
-        echo json_encode(array('success' => false, 'message' => 'A valid email address is required.'));
-        exit;
+    if ($email_check === '') {
+        $warnings[] = 'Email address';
+    } elseif (!filter_var($email_check, FILTER_VALIDATE_EMAIL)) {
+        $warnings[] = 'Valid email address';
     }
+
+    $given_name_check = trim($raw['given_name'] ?? ($raw['first_name'] ?? ''));
+    $surname_check    = trim($raw['surname'] ?? ($raw['last_name'] ?? ''));
+    if ($given_name_check === '') $warnings[] = 'First Name';
+    if ($surname_check === '')    $warnings[] = 'Last Name';
+
+    $dob_check = trim($raw['dob'] ?? '');
+    $dob_dobj = null;
+    if ($dob_check !== '') {
+        if (preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', $dob_check, $m)) {
+            if (checkdate((int)$m[2], (int)$m[1], (int)$m[3])) $dob_dobj = DateTime::createFromFormat('d/m/Y', $dob_check);
+        } elseif (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dob_check, $m)) {
+            if (checkdate((int)$m[2], (int)$m[3], (int)$m[1])) $dob_dobj = DateTime::createFromFormat('Y-m-d', $dob_check);
+        }
+        if (!$dob_dobj) {
+            $warnings[] = 'Valid Date of Birth';
+        }
+    } else {
+        $warnings[] = 'Date of Birth';
+    }
+    $dob_valid_sql = $dob_dobj ? $dob_dobj->format('Y-m-d') : '';
+
+    $post_code_raw = trim((string)($raw['post_code'] ?? ''));
+    if ($post_code_raw === '') {
+        $warnings[] = 'Postcode';
+    } elseif (!preg_match('/^\d{4}$/', $post_code_raw)) {
+        $warnings[] = 'Postcode (4 digits)';
+    }
+
+    $street_check = trim((string)($raw['street_details'] ?? ''));
+    if ($street_check === '') $warnings[] = 'Street address';
+    $suburb_check = trim((string)($raw['sub_urb'] ?? ''));
+    if ($suburb_check === '') $warnings[] = 'Suburb';
+    $state_check = trim((string)($raw['stu_state'] ?? ''));
+    $valid_states = ['ACT','NSW','NT','QLD','SA','TAS','VIC','WA','OTHER','Overseas/Other'];
+    if ($state_check === '' || !in_array($state_check, $valid_states)) $warnings[] = 'State';
+
+    $mobile_num_raw = trim((string)($raw['mobile_num'] ?? ''));
+    $mobile_num_clean = preg_replace('/[\s\-\(\)\.]/', '', $mobile_num_raw);
+    if ($mobile_num_clean === '') {
+        $warnings[] = 'Mobile number';
+    } elseif (!preg_match('/^\+?[0-9]{8,15}$/', $mobile_num_clean)) {
+        $warnings[] = 'Valid mobile number';
+    }
+
+    $work_phone_raw = trim((string)($raw['work_phone'] ?? ''));
+    $work_phone_clean = preg_replace('/[\s\-\(\)\.]/', '', $work_phone_raw);
+    if ($work_phone_clean !== '' && !preg_match('/^\+?[0-9]{8,15}$/', $work_phone_clean)) {
+        $warnings[] = 'Valid work phone';
+    }
+
+    $home_phone_raw = trim((string)($raw['home_phone'] ?? ''));
+    $home_phone_clean = preg_replace('/[\s\-\(\)\.]/', '', $home_phone_raw);
+    if ($home_phone_clean !== '' && !preg_match('/^\+?[0-9]{8,15}$/', $home_phone_clean)) {
+        $warnings[] = 'Valid home phone';
+    }
+
+    $ENFORCE_EMERGENCY_CONTACTS = true;
+    if ($ENFORCE_EMERGENCY_CONTACTS) {
+        $em_name_check = trim((string)($raw['em_full_name'] ?? ''));
+        $em_rel_check  = trim((string)($raw['em_relation'] ?? ''));
+        $em_mob_raw    = trim((string)($raw['em_mobile_num'] ?? ''));
+        $em_mob_clean  = preg_replace('/[\s\-\(\)\.]/', '', $em_mob_raw);
+        if ($em_name_check === '') $warnings[] = 'Emergency contact full name';
+        if ($em_rel_check === '')  $warnings[] = 'Relationship to emergency contact';
+        if ($em_mob_clean === '') {
+            $warnings[] = 'Emergency mobile number';
+        } elseif (!preg_match('/^[0-9]{10}$/', $em_mob_clean)) {
+            $warnings[] = 'Emergency Mobile must be 10 digits';
+        }
+    }
+
+    // Batch 2 audit warnings (non-blocking for existing records)
+    $usi_check_upd = trim((string)($raw['usi_id'] ?? ($raw['usi'] ?? '')));
+    if (!preg_match('/^[A-Za-z0-9]{10}$/', $usi_check_upd)) $warnings[] = 'USI (10 alphanumeric characters)';
+    if (!in_array(intval($raw['gender_check'] ?? 0), [1, 2, 3])) $warnings[] = 'Gender';
+    $bc_check_upd = trim((string)($raw['birth_country'] ?? ($raw['country_of_birth'] ?? '')));
+    if ($bc_check_upd === '' || $bc_check_upd === '-- Select Country --') $warnings[] = 'Country of birth';
+    if (trim((string)($raw['city_of_birth'] ?? '')) === '') $warnings[] = 'City of birth';
+    if (!in_array(intval($raw['origin'] ?? 0), [1, 2, 3, 4])) $warnings[] = 'Indigenous origin';
+    if (!in_array(intval($raw['lan_spoken'] ?? 0), [1, 2])) $warnings[] = 'Language spoken other than English';
+    $eng_rw_upd = intval($raw['english_read_write'] ?? 0);
+    if (!in_array($eng_rw_upd, [1, 2])) {
+        $eng_upd_str = trim((string)($raw['english_read_write'] ?? ($raw['english_literacy'] ?? '')));
+        if ($eng_upd_str === 'Yes') $eng_rw_upd = 1;
+        elseif ($eng_upd_str === 'No') $eng_rw_upd = 2;
+    }
+    if (!in_array($eng_rw_upd, [1, 2])) $warnings[] = 'Read, write and understand English';
+    if (!in_array(intval($raw['disability'] ?? 0), [1, 2])) $warnings[] = 'Disability status';
+    $hs_val_upd = intval($raw['highest_school'] ?? 0);
+    if (!in_array($hs_val_upd, [1, 2, 3, 4, 5, 6])) $warnings[] = 'Highest school level';
+    if (!in_array(intval($raw['sec_school'] ?? 0), [1, 2])) $warnings[] = 'Secondary school enrolment status';
+    if ($hs_val_upd !== 6 && !preg_match('/^\d{4}$/', trim((string)($raw['year_completed_school'] ?? ($raw['school_completion_year'] ?? ''))))) {
+        $warnings[] = 'Year completed school (4 digits)';
+    }
+    if (!in_array(intval($raw['emp_status'] ?? 0), [1, 2, 3, 4, 5, 6, 7, 8])) $warnings[] = 'Employment status';
+    $md_check_upd = trim((string)($raw['mode_delivery'] ?? ($raw['mode_of_delivery'] ?? '')));
+    $valid_modes_upd = ['Classroom', 'Online', 'Online (Virtual)', 'Blended', 'Workplace', 'Workplace Based'];
+    if ($md_check_upd === '' || !in_array($md_check_upd, $valid_modes_upd)) $warnings[] = 'Mode of delivery';
+
+    // Batch 3 & Item 10 audit warnings (non-blocking for existing records)
+    if (intval($raw['lan_spoken'] ?? 0) === 1) {
+        $l_upd = trim((string)($raw['lan_spoken_other'] ?? ($raw['language_spoken'] ?? '')));
+        if ($l_upd === '') {
+            $warnings[] = 'Language spoken specify';
+        } else {
+            if (mb_strlen($l_upd) > 30) {
+                $warnings[] = 'Language Spoken must be 30 characters or fewer';
+            }
+        }
+    }
+    if (intval($raw['disability'] ?? 0) === 1) {
+        $dt_upd = $raw['st_disability_type'] ?? ($raw['disability_types'] ?? []);
+        $has_dt_upd = is_array($dt_upd)
+            ? count(array_filter($dt_upd, function($v){ return $v !== '' && $v !== null; })) > 0
+            : trim((string)$dt_upd) !== '';
+        if (!$has_dt_upd) $warnings[] = 'At least one disability type';
+    }
+    if (intval($raw['additional_support'] ?? 0) === 2 && trim((string)($raw['additional_support_specify'] ?? ($raw['support_details'] ?? ''))) === '') {
+        $warnings[] = 'Additional support details';
+    }
+    if (isset($raw['postal_same_as_above']) && strval($raw['postal_same_as_above']) === '0' && trim((string)($raw['postal_address'] ?? '')) === '') {
+        $warnings[] = 'Postal address';
+    }
+    if (intval($raw['usi_declaration'] ?? 0) !== 1) $warnings[] = 'USI declaration';
+    if (intval($raw['privacy_declaration'] ?? 0) !== 1) $warnings[] = 'Privacy declaration';
+    if (intval($raw['refund_declaration'] ?? 0) !== 1) $warnings[] = 'Fees and Refund declaration';
+    if (intval($raw['candidate_declaration'] ?? 0) !== 1) $warnings[] = 'Candidate declaration';
+    if (trim((string)($raw['candidate_full_name'] ?? '')) === '') $warnings[] = 'Candidate full name';
+    if (trim((string)($raw['candidate_date'] ?? ($raw['declaration_date'] ?? ''))) === '') $warnings[] = 'Candidate declaration date';
+    $csig_upd = trim((string)($raw['candidate_signature'] ?? ($raw['signature'] ?? '')));
+    if ($csig_upd === '') {
+        $warnings[] = 'Signature of the candidate';
+    } else {
+        $csig_words_upd = preg_split('/\s+/', $csig_upd, -1, PREG_SPLIT_NO_EMPTY);
+        if (count($csig_words_upd) > 20 || mb_strlen($csig_upd) > 150) {
+            $warnings[] = 'Signature (exceeds 20 words / 150 characters)';
+        }
+    }
+
 
     // Kept existing docs (user did not remove)
     $kept_docs = [];
@@ -2675,23 +3212,23 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
     }
 
     $qualification_code_title    = mysqli_real_escape_string($connection, $d('qualification_code_title'));
-    $usi_id                      = mysqli_real_escape_string($connection, $d('usi_id'));
+    $usi_id                      = mysqli_real_escape_string($connection, strtoupper($d('usi_id')));
     $given_name                  = mysqli_real_escape_string($connection, $d('given_name'));
     $surname                     = mysqli_real_escape_string($connection, $d('surname'));
     $age_declaration_18          = $di('age_declaration_18');
-    $dob                         = mysqli_real_escape_string($connection, $d('dob'));
+    $dob                         = mysqli_real_escape_string($connection, $dob_valid_sql);
     $gender_check                = $di('gender_check');
     $street_details              = mysqli_real_escape_string($connection, $d('street_details'));
-    $post_code                   = mysqli_real_escape_string($connection, $d('post_code'));
+    $post_code                   = mysqli_real_escape_string($connection, $post_code_raw);
     $sub_urb                     = mysqli_real_escape_string($connection, $d('sub_urb'));
     $stu_state                   = mysqli_real_escape_string($connection, $d('stu_state'));
     $map_address                 = mysqli_real_escape_string($connection, $d('map_address'));
     $postal_same_as_above        = $d('postal_same_as_above') !== '' ? $di('postal_same_as_above') : 0;
     $postal_address              = mysqli_real_escape_string($connection, $d('postal_address'));
     $english_read_write          = $di('english_read_write');
-    $mobile_num                  = mysqli_real_escape_string($connection, $d('mobile_num'));
-    $work_phone                  = mysqli_real_escape_string($connection, $d('work_phone'));
-    $home_phone                  = mysqli_real_escape_string($connection, $d('home_phone'));
+    $mobile_num                  = mysqli_real_escape_string($connection, $mobile_num_clean);
+    $work_phone                  = mysqli_real_escape_string($connection, $work_phone_clean);
+    $home_phone                  = mysqli_real_escape_string($connection, $home_phone_clean);
     $email_address               = mysqli_real_escape_string($connection, $d('emailAddress'));
     $em_full_name                = mysqli_real_escape_string($connection, $d('em_full_name'));
     $em_relation                 = mysqli_real_escape_string($connection, $d('em_relation'));
@@ -2706,6 +3243,31 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
                                     ? implode(',', array_map('intval', $raw['st_disability_type'])) : '';
     $st_disability_type          = mysqli_real_escape_string($connection, $st_disability_type_raw);
     $disability_type_other       = mysqli_real_escape_string($connection, $d('disability_type_other'));
+        // Language Spoken validation (CR-UAT: 30 chars max)
+    if ($lan_spoken == 1) {
+        $lan_other_raw = trim((string)$d('lan_spoken_other'));
+        if ($lan_other_raw === '') {
+            echo json_encode(array('success' => false, 'message' => 'Please specify the language spoken.'));
+            exit;
+        } elseif (mb_strlen($lan_other_raw) > 30) {
+            echo json_encode(array('success' => false, 'message' => 'Language Spoken must be 30 characters or fewer.'));
+            exit;
+        }
+    }
+
+    // Emergency Mobile validation (CR-UAT: 10 digits; allow legacy unless edited)
+    $em_mob_check = trim((string)$d('em_mobile_num'));
+    if ($em_mob_check === '') {
+        echo json_encode(array('success' => false, 'message' => 'Emergency mobile number is required.'));
+        exit;
+    } elseif (!preg_match('/^[0-9]{10}$/', $em_mob_check)) {
+        $old_row = mysqli_fetch_assoc(mysqli_query($connection, "SELECT em_mobile_num FROM enrolment_form_new WHERE id = $enrolment_id LIMIT 1"));
+        if ($em_mob_check !== trim((string)($old_row['em_mobile_num'] ?? ''))) {
+            echo json_encode(array('success' => false, 'message' => 'Emergency Mobile must be 10 digits.'));
+            exit;
+        }
+    }
+
     $highest_school              = $di('highest_school');
     $sec_school                  = $di('sec_school');
     $year_completed_school       = mysqli_real_escape_string($connection, $d('year_completed_school'));
@@ -2722,9 +3284,24 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
     $qual_other                  = $di('qual_other');
     $qual_none                   = $di('qual_none');
     $qualification_attained      = mysqli_real_escape_string($connection, $d('qualification_attained'));
+
+    // Build per-qualification attained detail JSON from the new independent radio groups
+    $qual_attained_detail_upd = array();
+    foreach (['cert1','cert2','cert3','cert4','diploma','adv_diploma','bachelor','other'] as $qk) {
+        $rv = $d('qualification_attained_' . $qk);
+        if ($rv !== '') {
+            $qual_attained_detail_upd[$qk] = $rv;
+        }
+    }
+    $qualification_attained_detail_json_upd = mysqli_real_escape_string($connection, json_encode($qual_attained_detail_upd));
+
     $emp_status                  = $di('emp_status');
     $industry_of_work            = mysqli_real_escape_string($connection, $d('industry_of_work'));
-    $study_reason                = $di('study_reason');
+    $study_reason_ids_upd         = isset($raw['study_reason']) && is_array($raw['study_reason'])
+                                     ? array_values(array_filter(array_map('intval', $raw['study_reason'])))
+                                     : ($di('study_reason') ? [$di('study_reason')] : []);
+    $study_reason                 = !empty($study_reason_ids_upd) ? $study_reason_ids_upd[0] : 0;
+    $study_reason_multi_json_upd  = mysqli_real_escape_string($connection, json_encode($study_reason_ids_upd));
     $study_reason_other          = mysqli_real_escape_string($connection, $d('study_reason_other'));
     $study_reason_text           = mysqli_real_escape_string($connection, $d('study_reason_text'));
     $cred_tansf                  = $di('cred_tansf');
@@ -2769,9 +3346,9 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
         qual_cert1=$qual_cert1, qual_cert2=$qual_cert2, qual_cert3=$qual_cert3, qual_cert4=$qual_cert4,
         qual_diploma=$qual_diploma, qual_adv_diploma=$qual_adv_diploma,
         qual_bachelor=$qual_bachelor, qual_other=$qual_other, qual_none=$qual_none,
-        qualification_attained='$qualification_attained',
+        qualification_attained='$qualification_attained', qualification_attained_detail='$qualification_attained_detail_json_upd',
         emp_status=$emp_status, industry_of_work='$industry_of_work',
-        study_reason=$study_reason, study_reason_other='$study_reason_other',
+        study_reason=$study_reason, study_reason_multi='$study_reason_multi_json_upd', study_reason_other='$study_reason_other',
         study_reason_text='$study_reason_text', cred_tansf=$cred_tansf,
         computer_access=$computer_access, computer_literacy='$computer_literacy',
         numeracy_skills='$numeracy_skills',
@@ -2791,7 +3368,11 @@ if (@$_POST['formName'] == 'update_enrolment_form_new') {
         echo json_encode(array('success' => false, 'message' => 'Database error: ' . mysqli_error($connection)));
         exit;
     }
-    echo json_encode(array('success' => true));
+    if (!empty($warnings)) {
+        echo json_encode(array('success' => true, 'warning' => 'Record saved, but the following required fields are missing: ' . implode(', ', $warnings)));
+    } else {
+        echo json_encode(array('success' => true));
+    }
     exit;
 }
 
@@ -3873,7 +4454,7 @@ if(@$_REQUEST['name']=='studentEnquiry'){
     $coursesName='<div class="td_scroll_height">';
     foreach($coursesNames as $value){
         $courses=mysqli_fetch_array(mysqli_query($connection,"SELECT * from courses where course_status!=1 AND course_id=".$value));
-        $coursesName.= $courses['course_sname'].'-'.$courses['course_name']." , <br>"; 
+        $coursesName.= $courses['course_name'] . '-' . $courses['course_sname']." , <br>"; 
     }
     
     $st_course_type=['-','Need exemption','Regular','Regular - Group','Short courses','Short course - Group'];
@@ -4160,7 +4741,7 @@ if(@$_REQUEST['name']=='all_students'){
 
         $view='<button type="button" data="'.$queryRes['st_unique_id'].'" class="btn btn-outline-primary btn-sm edit_enrol" style="margin-right:10px;"><a href="studentData.php?check='.base64_encode($queryRes['st_unique_id']).'">View</a></button>';
 
-        array_push($enrol['data'],array('st_unique_id'=>$uniq_id,'st_enrol_name'=>$queryRes['st_name'], 'std_phno'=>$queryRes['st_mobile'],'std_email'=>$queryRes['st_email'],'course'=>$courses['course_sname'].'-'.$courses['course_name'],'std_date'=>$enrolDate,'action'=>$view));
+        array_push($enrol['data'],array('st_unique_id'=>$uniq_id,'st_enrol_name'=>$queryRes['st_name'], 'std_phno'=>$queryRes['st_mobile'],'std_email'=>$queryRes['st_email'],'course'=>$courses['course_name'] . '-' . $courses['course_sname'],'std_date'=>$enrolDate,'action'=>$view));
         
     }
     header("Content-Type: application/json");
@@ -4169,32 +4750,98 @@ if(@$_REQUEST['name']=='all_students'){
 
 // Handle invoices list request
 if(@$_REQUEST['name']=='invoices_list'){
-    ob_clean();
+    if (ob_get_level()) { ob_clean(); }
     header('Content-Type: application/json');
 
     $invoices = array('data' => []);
 
+    $where = "WHERE 1=1";
+    if (!empty($_REQUEST['status'])) {
+        $fs = mysqli_real_escape_string($connection, trim($_REQUEST['status']));
+        $where .= " AND ei.status = '$fs'";
+    }
+    $date_single = !empty($_REQUEST['date']) ? trim($_REQUEST['date']) : '';
+    $date_from   = !empty($_REQUEST['date_from']) ? trim($_REQUEST['date_from']) : '';
+    $date_to     = !empty($_REQUEST['date_to']) ? trim($_REQUEST['date_to']) : '';
+
+    if ($date_single !== '' && $date_from === '' && $date_to === '') {
+        $ds = mysqli_real_escape_string($connection, $date_single);
+        $where .= " AND DATE(ei.created_at) = '$ds'";
+    } else {
+        if ($date_from !== '') {
+            $df = mysqli_real_escape_string($connection, $date_from);
+            $where .= " AND DATE(ei.created_at) >= '$df'";
+        }
+        if ($date_to !== '') {
+            $dt = mysqli_real_escape_string($connection, $date_to);
+            $where .= " AND DATE(ei.created_at) <= '$dt'";
+        }
+    }
+
+    $courses_map = [];
+    $c_res = mysqli_query($connection, "SELECT course_id, course_name, course_sname FROM courses");
+    if ($c_res) {
+        while ($cr = mysqli_fetch_assoc($c_res)) {
+            $code  = trim($cr['course_name'] ?? '');
+            $sname = trim($cr['course_sname'] ?? '');
+            $courses_map[$cr['course_id']] = ($code !== '' && $sname !== '') ? "$code-$sname" : ($code ?: $sname);
+        }
+    }
+
     $query = mysqli_query($connection,
         "SELECT ei.*,
+                efn.mobile_num,
+                efn.courses AS enrolment_courses,
+                GROUP_CONCAT(DISTINCT eis.course_id) AS inst_course_ids,
                 COALESCE(SUM(eis.amount), 0)     AS total_amount,
                 COALESCE(SUM(eis.gst_amount), 0) AS total_gst
          FROM enrolment_invoices ei
          LEFT JOIN enrolment_invoice_installments eis ON eis.invoice_id = ei.id
+         LEFT JOIN enrolment_form_new efn ON efn.id = ei.enrolment_id
+         $where
          GROUP BY ei.id
-         ORDER BY ei.created_at DESC"
+         ORDER BY ei.created_at DESC, ei.id DESC"
     );
     if ($query && mysqli_num_rows($query) > 0) {
         while ($row = mysqli_fetch_assoc($query)) {
+            $course_labels = [];
+            if (!empty($row['enrolment_courses'])) {
+                $cids = json_decode($row['enrolment_courses'], true);
+                if (is_array($cids)) {
+                    foreach ($cids as $cid) {
+                        $cid = intval($cid);
+                        if (isset($courses_map[$cid])) {
+                            $course_labels[] = $courses_map[$cid];
+                        }
+                    }
+                }
+            }
+            if (empty($course_labels) && !empty($row['inst_course_ids'])) {
+                foreach (explode(',', $row['inst_course_ids']) as $icid) {
+                    $icid = intval($icid);
+                    if (isset($courses_map[$icid])) {
+                        $course_labels[] = $courses_map[$icid];
+                    }
+                }
+            }
+            $course_display = !empty($course_labels) ? implode(', ', $course_labels) : 'N/A';
+            $mobile = trim((string)($row['mobile_num'] ?? ''));
+            $mobile_display = ($mobile !== '') ? $mobile : '—';
+
+            $created_ts = !empty($row['created_at']) ? (int) strtotime($row['created_at']) : 0;
             $invoices['data'][] = array(
                 'id'             => $row['id'],
                 'invoice_number' => $row['invoice_number'],
                 'student_name'   => $row['student_name'],
                 'student_id'     => $row['student_id'],
                 'email_address'  => $row['email_address'],
+                'mobile_num'     => $mobile_display,
+                'course'         => $course_display,
                 'total_due'      => $row['total_amount'],
                 'total_gst'      => $row['total_gst'],
                 'status'         => $row['status'],
-                'created_at'     => date('d M Y', strtotime($row['created_at']))
+                'created_at'     => $created_ts ? date('d M Y', $created_ts) : '—',
+                'created_ts'     => $created_ts
             );
         }
     }
@@ -4835,11 +5482,10 @@ if(@$_POST['formName']=='fetchEnquiryList'){
     if($filter_source >= 0){
         $where .= " AND $source_col = ".(int)$filter_source;
     }
-    // "Latest" = newest enquiry date first (same basis as Enquiry Date column: created_date or st_enquiry_date)
-    $enquiry_dt_expr = "COALESCE(e.created_date, e.st_enquiry_date)";
-    $order_sql = " ORDER BY $enquiry_dt_expr DESC, e.st_id DESC ";
+    // "Latest" = most recently added record first (st_id is auto-increment; created_date changes on every update)
+    $order_sql = " ORDER BY e.st_id DESC ";
     if($sort_by === 'status'){
-        $order_sql = " ORDER BY $flow_col ASC, $enquiry_dt_expr DESC, e.st_id DESC ";
+        $order_sql = " ORDER BY $flow_col ASC, e.st_id DESC ";
     }
 
     $status_labels = array(
@@ -5043,7 +5689,7 @@ if(@$_POST['formName']=='fetchEnquiryList'){
             $ids = json_decode($r['st_course']);
             if(is_array($ids)) foreach($ids as $id){
                 $c = mysqli_fetch_array(mysqli_query($connection, "SELECT course_sname, course_name FROM courses WHERE course_status!=1 AND course_id=".(int)$id));
-                if($c) $courseNames[] = trim(($c['course_sname']??'').'-'.($c['course_name']??''));
+                if($c) $courseNames[] = trim(($c['course_name']??'') . '-' . ($c['course_sname']??''));
             }
         }
         if(count($courseNames)){
@@ -5084,8 +5730,14 @@ if(@$_POST['formName']=='fetchEnquiryList'){
         $status_tip = htmlspecialchars($status_label, ENT_QUOTES, 'UTF-8');
         $status_cell_html = '<span class="course-tooltip" title="' . $status_tip . '"><span class="badge bg-' . $status_class . ' enq-status-badge">' . htmlspecialchars($status_label, ENT_QUOTES, 'UTF-8') . '</span></span>';
         $lln_esc_chk = mysqli_real_escape_string($connection, (string)($r['st_enquiry_id'] ?? ''));
-        $lln_done = $lln_esc_chk !== '' && mysqli_fetch_row(mysqli_query($connection,
-            "SELECT 1 FROM counseling_details WHERE st_enquiry_id='$lln_esc_chk' AND counsil_enquiry_status=0 LIMIT 1"
+        $lln_row = $lln_esc_chk !== '' ? mysqli_fetch_assoc(mysqli_query($connection,
+            "SELECT student_user_id FROM counseling_details WHERE st_enquiry_id='$lln_esc_chk' AND counsil_enquiry_status=0 ORDER BY counsil_id DESC LIMIT 1"
+        )) : null;
+        $lln_done = (bool)$lln_row;
+        // Enrolment already processed = an assessment assignment for this student has been passed to enrolment
+        $enq_student_uid = $lln_row ? (int)$lln_row['student_user_id'] : 0;
+        $enrol_processed = $enq_student_uid > 0 && mysqli_fetch_row(mysqli_query($connection,
+            "SELECT 1 FROM assessment_assignments WHERE student_enrol_id=$enq_student_uid AND enrolment_status=1 LIMIT 1"
         ));
 
         $outcome_html = '<span class="badge bg-secondary">No follow-up yet</span>';
@@ -5128,16 +5780,22 @@ if(@$_POST['formName']=='fetchEnquiryList'){
         $eq_enc = base64_encode($r['st_id']);
         $st_id = (int)$r['st_id'];
         $cb_html = $view_enq_list_admin ? '<input type="checkbox" class="enq-row-cb form-check-input" value="'.$st_id.'">' : '';
-        $action_html = '<div class="d-inline-flex align-items-center gap-1 flex-wrap view-enq-actions">'
-            .'<a href="student_enquiry.php?eq='.$eq_enc.'&amp;view=1" class="btn btn-sm btn-outline-primary view-enq-btn" title="View enquiry" aria-label="View enquiry"><i class="ti ti-eye"></i></a>';
+        // Action column: single ⋮ menu (Bootstrap dropdown). Fixed popper strategy so the menu is not clipped by .table-responsive
+        $eq_url = rawurlencode($eq_enc);
+        $action_html = '<div class="dropdown view-enq-actions">'
+            .'<button type="button" class="btn btn-sm btn-light view-enq-menu-btn" data-bs-toggle="dropdown" data-bs-popper-config=\'{"strategy":"fixed"}\' aria-expanded="false" title="Actions" aria-label="Actions for enquiry '.$st_id.'"><i class="ti ti-dots-vertical"></i></button>'
+            .'<ul class="dropdown-menu dropdown-menu-end shadow-sm view-enq-menu">'
+            .'<li><a class="dropdown-item" href="student_enquiry.php?eq='.$eq_url.'&amp;view=1"><i class="ti ti-eye me-2"></i>View</a></li>'
+            .'<li><a class="dropdown-item" href="student_enquiry.php?eq='.$eq_url.'"><i class="ti ti-edit me-2"></i>Edit</a></li>'
+            .'<li><a class="dropdown-item" href="enquiry_details.php?eq='.$eq_url.'"><i class="ti ti-history me-2"></i>Full history</a></li>';
+        $action_html .= $enrol_processed
+            ? '<li><button type="button" class="dropdown-item" disabled><i class="ti ti-circle-check me-2"></i>Enrolment processed</button></li>'
+            : '<li><button type="button" class="dropdown-item btn-enq-enrol" data-st-id="'.$st_id.'"><i class="ti ti-school me-2"></i>Process to Enrolment</button></li>';
         if($view_enq_list_admin){
-            $lln_btn = $lln_done
-                ? '<button type="button" class="btn btn-secondary btn-sm" disabled title="LLN already processed">Proceed to LLN</button>'
-                : '<button type="button" class="btn btn-outline-secondary btn-sm btn-enq-lln" data-st-id="'.$st_id.'" title="Process to LLN" aria-label="Process to LLN">Process to LLN</button>';
-            $action_html .= '<button type="button" class="btn btn-sm btn-outline-danger btn-enq-delete view-enq-btn" data-st-id="'.$st_id.'" title="Delete" aria-label="Delete"><i class="ti ti-trash"></i></button>
-            '.$lln_btn;
+            $action_html .= '<li><hr class="dropdown-divider"></li>'
+                .'<li><button type="button" class="dropdown-item text-danger btn-enq-delete" data-st-id="'.$st_id.'"><i class="ti ti-trash me-2"></i>Delete</button></li>';
         }
-        $action_html .= '</div>';
+        $action_html .= '</ul></div>';
         if($view_enq_list_admin){
             $cells = array(
                 $cb_html,
@@ -5244,7 +5902,7 @@ if(@$_POST['formName']=='fetchEnquiryReports'){
     $cq = mysqli_query($connection, "SELECT c.course_id, c.course_sname, c.course_name, COUNT(*) AS cnt FROM student_enquiry e INNER JOIN courses c ON (e.st_course LIKE CONCAT('%', c.course_id, '%')) AND c.course_status != 1 WHERE $where GROUP BY c.course_id, c.course_sname, c.course_name ORDER BY cnt DESC");
     if($cq){
         while($r = mysqli_fetch_assoc($cq)){
-            $by_course[] = array('course'=>$r['course_sname'].' - '.$r['course_name'], 'count'=>(int)$r['cnt']);
+            $by_course[] = array('course'=>$r['course_name'] . '-' . $r['course_sname'], 'count'=>(int)$r['cnt']);
         }
     }
     $sources = array('','Website form','Phone call','Walk-in','Email','WhatsApp','Facebook / Instagram ads','Agent / referral (legacy)');
@@ -5316,7 +5974,7 @@ if(@$_POST['formName']=='exportEnquiryReportsExcel' || @$_GET['export']==='enqui
     $converted_count = (int)mysqli_fetch_row(mysqli_query($connection, "SELECT COUNT(*) FROM student_enquiry e WHERE $where AND e.st_enquiry_id IN (SELECT st_enquiry_id FROM student_enrolment WHERE st_enquiry_id != '' AND st_enquiry_id IS NOT NULL)"))[0];
     $conversion_rate = $total_enquiries > 0 ? round(($converted_count / $total_enquiries) * 100, 1) : 0;
     $by_course = array(); $cq = mysqli_query($connection, "SELECT c.course_id, c.course_sname, c.course_name, COUNT(*) AS cnt FROM student_enquiry e INNER JOIN courses c ON (e.st_course LIKE CONCAT('%', c.course_id, '%')) AND c.course_status != 1 WHERE $where GROUP BY c.course_id, c.course_sname, c.course_name ORDER BY cnt DESC");
-    while($r = mysqli_fetch_assoc($cq)) $by_course[] = array('course'=>$r['course_sname'].' - '.$r['course_name'], 'count'=>(int)$r['cnt']);
+    while($r = mysqli_fetch_assoc($cq)) $by_course[] = array('course'=>$r['course_name'] . '-' . $r['course_sname'], 'count'=>(int)$r['cnt']);
     $sources = array('','Website form','Phone call','Walk-in','Email','WhatsApp','Facebook / Instagram ads','Agent / referral (legacy)');
     $by_source = array(); $sq = mysqli_query($connection, "SELECT $source_col AS src, COUNT(*) AS cnt FROM student_enquiry e WHERE $where GROUP BY $source_col");
     while($r = mysqli_fetch_assoc($sq)){ $idx = (int)$r['src']; $by_source[] = array('source'=> isset($sources[$idx]) ? $sources[$idx] : ('Source '.$idx), 'count'=>(int)$r['cnt']); }
@@ -5380,7 +6038,7 @@ if(@$_POST['formName']=='exportEnquiryReportsPdf' || @$_GET['export']==='enquiry
     $converted_count = (int)mysqli_fetch_row(mysqli_query($connection, "SELECT COUNT(*) FROM student_enquiry e WHERE $where AND e.st_enquiry_id IN (SELECT st_enquiry_id FROM student_enrolment WHERE st_enquiry_id != '' AND st_enquiry_id IS NOT NULL)"))[0];
     $conversion_rate = $total_enquiries > 0 ? round(($converted_count / $total_enquiries) * 100, 1) : 0;
     $by_course = array(); $cq = mysqli_query($connection, "SELECT c.course_id, c.course_sname, c.course_name, COUNT(*) AS cnt FROM student_enquiry e INNER JOIN courses c ON (e.st_course LIKE CONCAT('%', c.course_id, '%')) AND c.course_status != 1 WHERE $where GROUP BY c.course_id, c.course_sname, c.course_name ORDER BY cnt DESC");
-    while($r = mysqli_fetch_assoc($cq)) $by_course[] = array('course'=>$r['course_sname'].' - '.$r['course_name'], 'count'=>(int)$r['cnt']);
+    while($r = mysqli_fetch_assoc($cq)) $by_course[] = array('course'=>$r['course_name'] . '-' . $r['course_sname'], 'count'=>(int)$r['cnt']);
     $sources = array('','Website form','Phone call','Walk-in','Email','WhatsApp','Facebook / Instagram ads','Agent / referral (legacy)');
     $by_source = array(); $sq = mysqli_query($connection, "SELECT $source_col AS src, COUNT(*) AS cnt FROM student_enquiry e WHERE $where GROUP BY $source_col");
     while($r = mysqli_fetch_assoc($sq)){ $idx = (int)$r['src']; $by_source[] = array('source'=> isset($sources[$idx]) ? $sources[$idx] : ('Source '.$idx), 'count'=>(int)$r['cnt']); }
@@ -5468,7 +6126,7 @@ if(@$_POST['formName']=='fetchEnquiries'){
                 foreach ($coursesNames as $value) {
                     $courses = mysqli_fetch_array(mysqli_query($connection, "SELECT * from courses where course_status!=1 AND course_id=" . (int)$value));
                     if (!empty($courses['course_sname']) || !empty($courses['course_name'])) {
-                        $courseDisplayList[] = $courses['course_sname'] . '-' . $courses['course_name'];
+                        $courseDisplayList[] = $courses['course_name'] . '-' . $courses['course_sname'];
                     }
                 }
             }
@@ -7725,14 +8383,56 @@ if(@$_POST['formName']=='assign_assessment'){
         exit;
     }
 
+    // Capture who was already assigned so we only email newly-added students
+    $previously_assigned_ids = array();
+    $prev_res = mysqli_query($connection, "SELECT student_enrol_id FROM assessment_assignments WHERE assessment_id = $assessment_id");
+    if($prev_res){
+        while($prow = mysqli_fetch_assoc($prev_res)){
+            $previously_assigned_ids[] = intval($prow['student_enrol_id']);
+        }
+    }
+
     mysqli_query($connection, "DELETE FROM assessment_assignments WHERE assessment_id = $assessment_id");
+    $unique_enrol_ids = array_values(array_unique($enrol_ids));
     $values = array();
-    foreach(array_values(array_unique($enrol_ids)) as $student_id){
+    foreach($unique_enrol_ids as $student_id){
         $values[] = "($assessment_id, $student_id)";
     }
     if(!empty($values)){
         $insert_query = "INSERT INTO assessment_assignments (assessment_id, student_enrol_id) VALUES " . implode(',', $values);
         $insert_result = mysqli_query($connection, $insert_query);
+
+        if($insert_result){
+            $new_ids = array_diff($unique_enrol_ids, $previously_assigned_ids);
+            if(!empty($new_ids)){
+                require_once(__DIR__ . '/mail_function.php');
+                $assess_row = mysqli_fetch_assoc(mysqli_query($connection,
+                    "SELECT assessment_name FROM assessment WHERE assessment_id = $assessment_id LIMIT 1"
+                ));
+                $assessment_name = $assess_row['assessment_name'] ?? 'Assessment';
+                foreach($new_ids as $nid){
+                    $srow = mysqli_fetch_assoc(mysqli_query($connection,
+                        "SELECT se.st_name, se.st_surname, se.st_email
+                         FROM counseling_details cd
+                         LEFT JOIN student_enquiry se ON se.st_enquiry_id = cd.st_enquiry_id
+                         WHERE cd.student_user_id = " . intval($nid) . " LIMIT 1"
+                    ));
+                    if(!$srow || empty($srow['st_email'])) continue;
+                    $student_name = trim(($srow['st_name'] ?? '') . ' ' . ($srow['st_surname'] ?? '')) ?: 'Student';
+                    $mail_subject = "You've Been Assigned an Assessment — " . stripslashes($assessment_name);
+                    $mail_body = '
+<p>Dear ' . htmlspecialchars($student_name) . ',</p>
+<p>You have been assigned the <strong>' . htmlspecialchars($assessment_name) . '</strong> assessment as part of your enrolment process. Please complete it at your earliest convenience.</p>
+<p style="margin:20px 0;"><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Start Assessment</a></p>
+<p>Regards,<br><strong>National College Australia</strong><br>RTO: 91000</p>
+';
+                    try {
+                        send_mail($srow['st_email'], $mail_subject, $mail_body, ['email_category' => 'assessment_assigned']);
+                    } catch (Throwable $e) { /* already logged in send_mail */ }
+                }
+            }
+        }
+
         echo $insert_result ? '1' : '0';
     } else {
         echo '1';
@@ -7971,6 +8671,14 @@ if(@$_POST['formName']=='submit_assessment'){
         mysqli_query($connection, "UPDATE assessment_answers SET is_correct = $is_correct, marks_obtained = $marks_obtained WHERE assessment_id = $assessment_id AND student_enrol_id = $student_enrol_id AND question_id = $question_id");
     }
     
+    $passing_marks_q = mysqli_query($connection, "SELECT passing_marks FROM assessment WHERE assessment_id = $assessment_id LIMIT 1");
+    $passing_marks_row = mysqli_fetch_assoc($passing_marks_q);
+    $passing_marks = ($passing_marks_row && $passing_marks_row['passing_marks'] !== null) ? intval($passing_marks_row['passing_marks']) : 0;
+    if($obtained_marks >= $passing_marks){
+        $status = 1; // Passed
+    } else {
+        $status = 3; // Failed
+    }
     $percentage = $total_marks > 0 ? ($obtained_marks / $total_marks) * 100 : 0;
     
      // Check if submission exists
@@ -7979,18 +8687,18 @@ if(@$_POST['formName']=='submit_assessment'){
      $assessment_count_row = mysqli_fetch_assoc($assessment_count_result);
      $assessment_count = ($assessment_count_row['assessment_count'] ?? 0) + 1;
     if($sub_check && mysqli_num_rows($sub_check) > 0){
-        $query = "UPDATE assessment_submissions SET total_marks = $total_marks, obtained_marks = $obtained_marks, percentage = $percentage, status = 1, attempted_questions = $attempted_questions, pending_questions = $pending_questions, submitted_at = NOW() WHERE assessment_id = $assessment_id AND student_enrol_id = $student_enrol_id";
+        $query = "UPDATE assessment_submissions SET total_marks = $total_marks, obtained_marks = $obtained_marks, percentage = $percentage, status = $status, attempted_questions = $attempted_questions, pending_questions = $pending_questions, submitted_at = NOW() WHERE assessment_id = $assessment_id AND student_enrol_id = $student_enrol_id";
         $query1 = "UPDATE `assessment_assignments` SET `assessment_count`= $assessment_count WHERE assessment_id = $assessment_id AND student_enrol_id = $student_enrol_id"; 
         } else {
-        $query = "INSERT INTO assessment_submissions (assessment_id, student_enrol_id, total_marks, obtained_marks, percentage, status, attempted_questions, pending_questions, submitted_at) VALUES ($assessment_id, $student_enrol_id, $total_marks, $obtained_marks, $percentage, 1, $attempted_questions, $pending_questions, NOW())";
+        $query = "INSERT INTO assessment_submissions (assessment_id, student_enrol_id, total_marks, obtained_marks, percentage, status, attempted_questions, pending_questions, submitted_at) VALUES ($assessment_id, $student_enrol_id, $total_marks, $obtained_marks, $percentage, $status, $attempted_questions, $pending_questions, NOW())";
     $query1 = "UPDATE `assessment_assignments` SET `assessment_count`= $assessment_count WHERE assessment_id = $assessment_id AND student_enrol_id = $student_enrol_id"; 
-       
+    
         }
     $result1 = mysqli_query($connection, $query1);
     $result = mysqli_query($connection, $query);
     
     if($result){
-        echo json_encode(array('success' => 1, 'obtained_marks' => $obtained_marks, 'total_marks' => $total_marks, 'percentage' => round($percentage, 2), 'attempted_questions' => $attempted_questions, 'pending_questions' => $pending_questions));
+        echo json_encode(array('success' => 1, 'obtained_marks' => $obtained_marks, 'total_marks' => $total_marks, 'percentage' => round($percentage, 2), 'passing_marks' => $passing_marks, 'attempted_questions' => $attempted_questions, 'pending_questions' => $pending_questions));
     } else {
         echo mysqli_error($connection);
     }
@@ -8169,6 +8877,96 @@ if (@$_POST['action'] == 'complete_enrolment') {
     exit;
 }
 
+// Reactivate / Reaccept Cancelled Enrolment (CR-13)
+if (@$_POST['action'] == 'reactivate_enrolment' || @$_POST['action'] == 'reaccept_enrolment') {
+    ob_clean();
+    header('Content-Type: application/json');
+    if (!isset($_SESSION['user_id']) || (@$_SESSION['user_type'] != 1 && @$_SESSION['user_type'] != 2)) {
+        echo json_encode(['success' => false, 'message' => 'Unauthorized.']);
+        exit;
+    }
+    $enrolment_id = intval($_POST['enrolment_id'] ?? 0);
+    if ($enrolment_id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'Invalid enrolment ID.']);
+        exit;
+    }
+    $ok = mysqli_query($connection,
+        "UPDATE enrolment_form_new SET status = 'pending', updated_status = 'pending' WHERE id = $enrolment_id AND (updated_status = 'cancelled' OR status = 'cancelled') LIMIT 1"
+    );
+    if ($ok && mysqli_affected_rows($connection) > 0) {
+        echo json_encode(['success' => true]);
+    } else {
+        echo json_encode(['success' => false, 'message' => mysqli_error($connection) ?: 'Enrolment is not cancelled or not found.']);
+    }
+    exit;
+}
+
+// Upload Enrolment Document (admin/staff, from enrolment_view.php)
+if (@$_POST['action'] == 'upload_enrolment_document') {
+    ob_clean();
+    header('Content-Type: application/json');
+    if (!isset($_SESSION['user_id']) || (@$_SESSION['user_type'] != 1 && @$_SESSION['user_type'] != 2)) {
+        echo json_encode(['success' => false, 'message' => 'Unauthorised.']);
+        exit;
+    }
+    $enrolment_id = intval($_POST['enrolment_id'] ?? 0);
+    if ($enrolment_id <= 0) {
+        echo json_encode(['success' => false, 'message' => 'Invalid enrolment ID.']);
+        exit;
+    }
+    if (empty($_FILES['documents']['name']) || !is_array($_FILES['documents']['name'])) {
+        echo json_encode(['success' => false, 'message' => 'Please choose at least one file to upload.']);
+        exit;
+    }
+
+    $allowed_ext = ['pdf','jpg','jpeg','png','gif','webp','doc','docx','xls','xlsx','ppt','pptx'];
+    $doc_names   = isset($_POST['doc_names']) && is_array($_POST['doc_names']) ? $_POST['doc_names'] : [];
+
+    $uploadDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR;
+    if (!is_dir($uploadDir)) @mkdir($uploadDir, 0755, true);
+
+    $new_docs = [];
+    $skipped  = [];
+    foreach ($_FILES['documents']['name'] as $k => $fileName) {
+        $tmp = $_FILES['documents']['tmp_name'][$k] ?? '';
+        if ($fileName === '' || !is_uploaded_file($tmp)) continue;
+
+        $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        if (!in_array($ext, $allowed_ext, true)) {
+            $skipped[] = $fileName;
+            continue;
+        }
+
+        $uname = rand(1000, 999999) . '_' . time() . '_' . $k . '.' . $ext;
+        if (!move_uploaded_file($tmp, $uploadDir . $uname)) {
+            $skipped[] = $fileName;
+            continue;
+        }
+
+        $label = isset($doc_names[$k]) && trim($doc_names[$k]) !== '' ? trim($doc_names[$k]) : $fileName;
+        $new_docs[] = ['name' => $label, 'file' => $uname];
+    }
+
+    if (empty($new_docs)) {
+        echo json_encode(['success' => false, 'message' => 'No valid files were uploaded. Allowed types: ' . implode(', ', $allowed_ext)]);
+        exit;
+    }
+
+    $row = mysqli_fetch_assoc(mysqli_query($connection, "SELECT photo_paths FROM enrolment_form_new WHERE id = $enrolment_id LIMIT 1"));
+    if (!$row) {
+        echo json_encode(['success' => false, 'message' => 'Enrolment not found.']);
+        exit;
+    }
+    $photos = json_decode($row['photo_paths'] ?? '[]', true);
+    if (!is_array($photos)) $photos = [];
+    $photos = array_merge($photos, $new_docs);
+    $photo_paths_upd = mysqli_real_escape_string($connection, json_encode($photos));
+    mysqli_query($connection, "UPDATE enrolment_form_new SET photo_paths = '$photo_paths_upd' WHERE id = $enrolment_id LIMIT 1");
+
+    echo json_encode(['success' => true, 'uploaded' => count($new_docs), 'skipped' => $skipped]);
+    exit;
+}
+
 // Student Feedback
 if (@$_POST['action'] == 'submit_student_feedback') {
     ob_clean();
@@ -8289,6 +9087,103 @@ if (@$_POST['action'] == 'resolve_enrolment_query') {
     exit;
 }
 
+// Notify a student they're unlocked to complete their enrolment form after passing an assessment
+if (!function_exists('notify_enrolment_form_unlocked')) {
+function notify_enrolment_form_unlocked($connection, $student_enrol_id) {
+    $srow = mysqli_fetch_assoc(mysqli_query($connection,
+        "SELECT se.st_name, se.st_surname, se.st_email, cd.counsil_course, se.st_course
+         FROM counseling_details cd
+         LEFT JOIN student_enquiry se ON se.st_enquiry_id = cd.st_enquiry_id
+         WHERE cd.student_user_id = " . intval($student_enrol_id) . " LIMIT 1"
+    ));
+    if (!$srow || empty($srow['st_email'])) return;
+
+    $raw_course = !empty($srow['counsil_course']) ? $srow['counsil_course'] : ($srow['st_course'] ?? '');
+    $course_ids = json_decode($raw_course, true);
+    if (!is_array($course_ids)) {
+        $course_ids = !empty($raw_course) ? [(int)$raw_course] : [];
+    }
+    $first_course_id = !empty($course_ids) ? (int)$course_ids[0] : 0;
+
+    $course_label = '';
+    if ($first_course_id > 0) {
+        $c_res = mysqli_query($connection, "SELECT course_name, course_sname FROM courses WHERE course_id = $first_course_id LIMIT 1");
+        if ($c_res && ($crow = mysqli_fetch_assoc($c_res))) {
+            $c_code = trim($crow['course_name'] ?? '');
+            $c_name = trim($crow['course_sname'] ?? '');
+            if ($c_code !== '' && $c_name !== '') {
+                $course_label = htmlspecialchars($c_code) . ' ' . htmlspecialchars($c_name);
+            } elseif ($c_name !== '') {
+                $course_label = htmlspecialchars($c_name);
+            } elseif ($c_code !== '') {
+                $course_label = htmlspecialchars($c_code);
+            }
+        }
+    }
+
+    $qual_text = ($course_label !== '')
+        ? 'in the qualification ' . $course_label . '.'
+        : 'in the qualification.';
+
+    // same for all courses for now; make it course-specific later
+    $course_note_line = 'The qualification you are enrolled under has 15 units (9 core and 6 electives) and requires you to meet mandatory work placement requirement of 120 Hours.';
+
+    require_once(__DIR__ . '/mail_function.php');
+    $mail_subject = 'Complete Your Enrolment Form — National College Australia';
+    $mail_body = '
+<p>Dear Student,</p>
+<p>We appreciate your patience and support!</p>
+<p>We have received your <strong>LLND test</strong>, and our <strong>assessor has reviewed your responses</strong>.</p>
+<p>Congratulations, we are pleased to inform you that you have met the eligible level to enrol ' . $qual_text . '</p>
+<p style="margin:20px 0;"><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:10px 24px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Complete Enrolment Form</a></p>
+<p><strong>Note:</strong></p>
+<p>' . $course_note_line . '</p>
+<p>The outline of the program from commencement to completion is in adherence with your study rights requirements. Failure to meet the study rights without valid reason or lack of communication may cause penalties or lead to course cancellation. We request you to communicate with us if any change of circumstances immediately.</p>
+<p><strong>Before submitting the online form you need to upload the following documents related to your Identification:</strong></p>
+<ol>
+<li>Passport bio page alongside a recent photograph</li>
+<li>Proof of Study Rights <em>(E.g. Immi Grant)</em></li>
+<li>USI Confirmation (You can create or retrieve your USI at <a href="https://usi.gov.au/" target="_blank">usi.gov.au</a>)</li>
+<li>Proof of Highest Qualification Achieved (Copy of Certificate)</li>
+<li>Australian Proof of age identification (if any, e.g. driver\'s license or proof of age card)</li>
+</ol>
+<p><strong>What is the next step?</strong></p>
+<p>Once your enrolment form and required identification documents have been successfully submitted and approved, the <strong>Payment</strong> tab will become available on your Student Dashboard. Simply click on the Payment tab to complete your payment online.</p>
+<p>We will also send a payment link to your registered email address. You can use this link to make your payment.</p>
+<p><strong>Once you have completed the payment, please contact our office by phone to let us know. We will then verify your payment and confirm your enrolment.</strong></p>
+<p>If you have any questions or require clarification at any stage, please feel free to contact us.</p>
+<p>Thank you, and we look forward to welcoming you during our orientation.</p>
+<p>Regards,<br><strong>National College Australia</strong><br>RTO: 91000</p>
+';
+    try {
+        send_mail($srow['st_email'], $mail_subject, $mail_body, ['email_category' => 'enrolment_form_unlocked']);
+    } catch (Throwable $e) { /* already logged in send_mail */ }
+}
+}
+
+/** Pass a graded submission and unlock the enrolment form (shared by assessment_pass and enquiry_process_to_enrolment) */
+if (!function_exists('assessment_pass_to_enrolment')) {
+function assessment_pass_to_enrolment($connection, $submission_id, $assessment_id, $student_enrol_id) {
+    $submission_id = (int)$submission_id; $assessment_id = (int)$assessment_id; $student_enrol_id = (int)$student_enrol_id;
+    $res = mysqli_query($connection,
+        "UPDATE assessment_submissions SET status = 2
+         WHERE submission_id = $submission_id
+           AND assessment_id = $assessment_id
+           AND student_enrol_id = $student_enrol_id LIMIT 1"
+    );
+    if(!$res || mysqli_affected_rows($connection) <= 0) return false;
+    mysqli_query($connection,
+        "UPDATE assessment_assignments
+         SET enrolment_status = 1, passing_status = 'pass'
+         WHERE assessment_id = $assessment_id
+           AND student_enrol_id = $student_enrol_id
+           AND assign_status = 'active' LIMIT 1"
+    );
+    notify_enrolment_form_unlocked($connection, $student_enrol_id);
+    return true;
+}
+}
+
 // Assessment Pass
 if(@$_POST['action'] == 'assessment_pass'){
     ob_clean();
@@ -8300,23 +9195,205 @@ if(@$_POST['action'] == 'assessment_pass'){
         echo json_encode(['status' => 'error', 'message' => 'Invalid input.']);
         exit;
     }
-    $res = mysqli_query($connection,
-        "UPDATE assessment_submissions SET status = 2
-         WHERE submission_id = $submission_id
-           AND assessment_id = $assessment_id
-           AND student_enrol_id = $student_enrol_id LIMIT 1"
-    );
-    if($res && mysqli_affected_rows($connection) > 0){
-        mysqli_query($connection,
-            "UPDATE assessment_assignments
-             SET enrolment_status = 1, passing_status = 'pass'
-             WHERE assessment_id = $assessment_id
-               AND student_enrol_id = $student_enrol_id
-               AND assign_status = 'active' LIMIT 1"
-        );
+    if(assessment_pass_to_enrolment($connection, $submission_id, $assessment_id, $student_enrol_id)){
         echo json_encode(['status' => 'success', 'message' => 'Student marked as passed.']);
     } else {
         echo json_encode(['status' => 'error', 'message' => 'Could not update. Already graded or record not found.']);
+    }
+    exit;
+}
+
+// Direct Process to Enrolment from View Enquiries (one click): links the enquiry to the student's portal account,
+// creates the counselling/LLN record if missing, and unlocks the student panel (Enrolment Status / Enrolment Form / My Queries).
+// The unlock row uses assessment_id = 0 and assign_status = 'direct'; assessment lists INNER JOIN `assessment`, so it never shows there.
+if(@$_POST['formName'] == 'enquiry_direct_enrolment'){
+    ob_clean();
+    header('Content-Type: application/json');
+    $ut_de = (int)@$_SESSION['user_type'];
+    if(!isset($_SESSION['user_id']) || ($ut_de !== 1 && $ut_de !== 2) || !crm_csrf_valid()){
+        echo json_encode(['status' => 'error', 'message' => 'Not authorised.']);
+        exit;
+    }
+    $st_id = isset($_POST['st_id']) ? (int)$_POST['st_id'] : 0;
+    $enq = $st_id > 0 ? mysqli_fetch_assoc(mysqli_query($connection,
+        "SELECT st_enquiry_id, st_name, st_member_name, st_surname, st_course, st_phno, st_email, student_user_id
+         FROM student_enquiry WHERE st_id = $st_id AND st_enquiry_status = 0 LIMIT 1"
+    )) : null;
+    if(!$enq || trim((string)$enq['st_enquiry_id']) === ''){
+        echo json_encode(['status' => 'error', 'message' => 'Enquiry not found.']);
+        exit;
+    }
+
+    // 1. Student portal account: linked id, else an active account with the enquiry email (backfilled onto the enquiry)
+    $sid = (int)$enq['student_user_id'];
+    if($sid > 0 && !mysqli_fetch_row(mysqli_query($connection, "SELECT 1 FROM student_users WHERE id = $sid AND status = 1 LIMIT 1"))){
+        $sid = 0;
+    }
+    $email_esc = mysqli_real_escape_string($connection, trim((string)$enq['st_email']));
+    if($sid <= 0 && $email_esc !== ''){
+        $su = mysqli_fetch_assoc(mysqli_query($connection,
+            "SELECT id FROM student_users WHERE LOWER(TRIM(email)) = LOWER('$email_esc') AND status = 1 ORDER BY id DESC LIMIT 1"
+        ));
+        if($su){
+            $sid = (int)$su['id'];
+            mysqli_query($connection, "UPDATE student_enquiry SET student_user_id = $sid WHERE st_id = $st_id LIMIT 1");
+        }
+    }
+    if($sid <= 0){
+        echo json_encode(['status' => 'error', 'message' => 'This student has not registered on the student portal yet' . ($enq['st_email'] !== '' ? ' (' . $enq['st_email'] . ')' : '') . '. Ask them to register first, then try again.']);
+        exit;
+    }
+
+    // 2. Counselling (LLN) record linked to the student — same fields as process_to_lln
+    $eid_esc  = mysqli_real_escape_string($connection, trim((string)$enq['st_enquiry_id']));
+    $admin_id = (int)$_SESSION['user_id'];
+    $cd = mysqli_fetch_assoc(mysqli_query($connection,
+        "SELECT counsil_id, student_user_id FROM counseling_details WHERE st_enquiry_id = '$eid_esc' AND counsil_enquiry_status = 0 ORDER BY counsil_id DESC LIMIT 1"
+    ));
+    if($cd){
+        if((int)$cd['student_user_id'] !== $sid){
+            mysqli_query($connection, "UPDATE counseling_details SET student_user_id = $sid WHERE counsil_id = " . (int)$cd['counsil_id'] . " LIMIT 1");
+        }
+    } else {
+        $c_name   = mysqli_real_escape_string($connection, trim($enq['st_member_name'] !== '' ? $enq['st_member_name'] : $enq['st_name']));
+        $c_course = mysqli_real_escape_string($connection, trim((string)$enq['st_course']));
+        if(!mysqli_query($connection, "INSERT INTO counseling_details (`st_enquiry_id`,`counsil_mem_name`,`counsil_course`,`counsil_timing`,`counsil_createdby`,`student_user_id`) VALUES ('$eid_esc','$c_name','$c_course',NOW(),$admin_id,$sid)")){
+            echo json_encode(['status' => 'error', 'message' => 'Could not create the counselling record.']);
+            exit;
+        }
+        if(!mysqli_fetch_row(mysqli_query($connection, "SELECT 1 FROM student_enrolments WHERE st_enquiry_id = '$eid_esc' LIMIT 1"))){
+            $c_surname = mysqli_real_escape_string($connection, trim((string)$enq['st_surname']));
+            $c_phno    = mysqli_real_escape_string($connection, trim((string)$enq['st_phno']));
+            @mysqli_query($connection, "INSERT INTO student_enrolments (`st_unique_id`,`st_enquiry_id`,`st_rto_name`,`st_courses`,`st_branch`,`st_photo`,`st_given_name`,`st_surname`,`st_email`,`st_mobile`,`st_status`,`st_created_by`) VALUES ('', '$eid_esc', '', '$c_course', '', '', '$c_name', '$c_surname', '$email_esc', '$c_phno', 0, $admin_id)");
+        }
+    }
+
+    // 3. Unlock the student panel
+    if(mysqli_fetch_row(mysqli_query($connection, "SELECT 1 FROM assessment_assignments WHERE student_enrol_id = $sid AND enrolment_status = 1 LIMIT 1"))){
+        echo json_encode(['status' => 'error', 'message' => 'Enrolment has already been processed for this student.']);
+        exit;
+    }
+    if(!mysqli_query($connection,
+        "INSERT INTO assessment_assignments (assessment_id, student_enrol_id, assign_status, enrolment_status, feedback)
+         VALUES (0, $sid, 'direct', 1, 'Processed to enrolment directly from View Enquiries')")){
+        echo json_encode(['status' => 'error', 'message' => 'Could not unlock the enrolment form.']);
+        exit;
+    }
+
+    // 4. Email the student the "Complete Your Enrolment Form" link
+    notify_enrolment_form_unlocked($connection, $sid);
+    echo json_encode(['status' => 'success', 'message' => 'Processed to enrolment. The student can now open the enrolment form.']);
+    exit;
+}
+
+// [Kept, not used by the menu] Step-by-step Process to Enrolment — runs the same pass as assessment_result.php's "Pass & Process to Enrolment"
+// on the enquiry's latest assessment submission (only when it meets the passing marks)
+if(@$_POST['formName'] == 'enquiry_process_to_enrolment'){
+    ob_clean();
+    header('Content-Type: application/json');
+    $ut_ep = (int)@$_SESSION['user_type'];
+    if(!isset($_SESSION['user_id']) || ($ut_ep !== 1 && $ut_ep !== 2) || !crm_csrf_valid()){
+        echo json_encode(['status' => 'error', 'message' => 'Not authorised.']);
+        exit;
+    }
+    $st_id = isset($_POST['st_id']) ? (int)$_POST['st_id'] : 0;
+    $enq = $st_id > 0 ? mysqli_fetch_assoc(mysqli_query($connection,
+        "SELECT st_enquiry_id FROM student_enquiry WHERE st_id = $st_id AND st_enquiry_status = 0 LIMIT 1"
+    )) : null;
+    if(!$enq || $enq['st_enquiry_id'] === ''){
+        echo json_encode(['status' => 'error', 'message' => 'Enquiry not found.']);
+        exit;
+    }
+    $eid_esc = mysqli_real_escape_string($connection, $enq['st_enquiry_id']);
+    $cd = mysqli_fetch_assoc(mysqli_query($connection,
+        "SELECT student_user_id FROM counseling_details WHERE st_enquiry_id = '$eid_esc' AND counsil_enquiry_status = 0 ORDER BY counsil_id DESC LIMIT 1"
+    ));
+    $student_enrol_id = $cd ? (int)$cd['student_user_id'] : 0;
+    if($student_enrol_id <= 0){
+        echo json_encode(['status' => 'error', 'message' => 'This enquiry has no student account yet, so there is no assessment to process.']);
+        exit;
+    }
+    $sub = mysqli_fetch_assoc(mysqli_query($connection,
+        "SELECT s.submission_id, s.assessment_id, s.obtained_marks, s.status, a.passing_marks
+         FROM assessment_submissions s
+         INNER JOIN assessment a ON a.assessment_id = s.assessment_id
+         WHERE s.student_enrol_id = $student_enrol_id
+         ORDER BY s.submitted_at DESC, s.submission_id DESC LIMIT 1"
+    ));
+    if(!$sub){
+        echo json_encode(['status' => 'error', 'message' => 'The student has not submitted an assessment yet.']);
+        exit;
+    }
+    if((int)$sub['status'] === 2){
+        echo json_encode(['status' => 'error', 'message' => 'Enrolment has already been processed for this student.']);
+        exit;
+    }
+    if((int)$sub['obtained_marks'] < (int)$sub['passing_marks']){
+        echo json_encode(['status' => 'error', 'message' => 'The latest assessment has not met the passing marks (' . (int)$sub['obtained_marks'] . ' / ' . (int)$sub['passing_marks'] . '). Use Reassign or Manual Pass on the Assessment Results page.']);
+        exit;
+    }
+    if(assessment_pass_to_enrolment($connection, (int)$sub['submission_id'], (int)$sub['assessment_id'], $student_enrol_id)){
+        echo json_encode(['status' => 'success', 'message' => 'Student passed and processed to enrolment.']);
+    } else {
+        echo json_encode(['status' => 'error', 'message' => 'Could not update. Already graded or record not found.']);
+    }
+    exit;
+}
+
+// Assessment Bulk Pass
+if(@$_POST['action'] == 'assessment_bulk_pass'){
+    ob_clean();
+    header('Content-Type: application/json');
+    $items_raw = $_POST['items'] ?? '[]';
+    $items = json_decode($items_raw, true);
+
+    if(!is_array($items) || count($items) === 0){
+        echo json_encode(['status' => 'error', 'message' => 'No students selected.']);
+        exit;
+    }
+
+    $success_count = 0;
+    $fail_count = 0;
+
+    foreach($items as $item){
+        $submission_id    = intval($item['submission_id'] ?? 0);
+        $assessment_id    = intval($item['assessment_id'] ?? 0);
+        $student_enrol_id = intval($item['student_enrol_id'] ?? 0);
+
+        if($submission_id <= 0 || $assessment_id <= 0 || $student_enrol_id <= 0){
+            $fail_count++;
+            continue;
+        }
+
+        $res = mysqli_query($connection,
+            "UPDATE assessment_submissions SET status = 2
+             WHERE submission_id = $submission_id
+               AND assessment_id = $assessment_id
+               AND student_enrol_id = $student_enrol_id LIMIT 1"
+        );
+        if($res && mysqli_affected_rows($connection) > 0){
+            mysqli_query($connection,
+                "UPDATE assessment_assignments
+                 SET enrolment_status = 1, passing_status = 'pass'
+                 WHERE assessment_id = $assessment_id
+                   AND student_enrol_id = $student_enrol_id
+                   AND assign_status = 'active' LIMIT 1"
+            );
+            notify_enrolment_form_unlocked($connection, $student_enrol_id);
+            $success_count++;
+        } else {
+            $fail_count++;
+        }
+    }
+
+    if($success_count > 0){
+        $message = "$success_count student(s) marked as passed and moved to enrolment.";
+        if($fail_count > 0){
+            $message .= " $fail_count could not be updated.";
+        }
+        echo json_encode(['status' => 'success', 'message' => $message, 'success_count' => $success_count, 'fail_count' => $fail_count]);
+    } else {
+        echo json_encode(['status' => 'error', 'message' => 'Could not update any of the selected students.']);
     }
     exit;
 }
@@ -8376,6 +9453,81 @@ if(@$_POST['action'] == 'assessment_reassign'){
     exit;
 }
 
+// Assessment Bulk Reassign
+if(@$_POST['action'] == 'assessment_bulk_reassign'){
+    ob_clean();
+    header('Content-Type: application/json');
+    $feedback = trim($_POST['feedback'] ?? '');
+    $items_raw = $_POST['items'] ?? '[]';
+    $items = json_decode($items_raw, true);
+
+    if($feedback === ''){
+        echo json_encode(['status' => 'error', 'message' => 'Feedback is required.']);
+        exit;
+    }
+    if(!is_array($items) || count($items) === 0){
+        echo json_encode(['status' => 'error', 'message' => 'No students selected.']);
+        exit;
+    }
+
+    $feedback_esc = mysqli_real_escape_string($connection, $feedback);
+    $success_count = 0;
+    $fail_count = 0;
+
+    foreach($items as $item){
+        $submission_id    = intval($item['submission_id'] ?? 0);
+        $assessment_id    = intval($item['assessment_id'] ?? 0);
+        $student_enrol_id = intval($item['student_enrol_id'] ?? 0);
+
+        if($submission_id <= 0 || $assessment_id <= 0 || $student_enrol_id <= 0){
+            $fail_count++;
+            continue;
+        }
+
+        $cur = mysqli_fetch_assoc(mysqli_query($connection,
+            "SELECT attempt_count FROM assessment_assignments
+             WHERE assessment_id = $assessment_id AND student_enrol_id = $student_enrol_id
+               AND assign_status = 'active' ORDER BY id DESC LIMIT 1"
+        ));
+        $next_attempt = intval($cur['attempt_count'] ?? 0) + 1;
+
+        mysqli_query($connection,
+            "DELETE FROM assessment_answers
+             WHERE assessment_id = $assessment_id AND student_enrol_id = $student_enrol_id"
+        );
+        $res = mysqli_query($connection,
+            "DELETE FROM assessment_submissions
+             WHERE submission_id = $submission_id
+               AND assessment_id = $assessment_id
+               AND student_enrol_id = $student_enrol_id LIMIT 1"
+        );
+        if($res && mysqli_affected_rows($connection) > 0){
+            mysqli_query($connection,
+                "UPDATE assessment_assignments SET assign_status = 'deleted'
+                 WHERE assessment_id = $assessment_id AND student_enrol_id = $student_enrol_id"
+            );
+            mysqli_query($connection,
+                "INSERT INTO assessment_assignments (assessment_id, student_enrol_id, attempt_count, feedback)
+                 VALUES ($assessment_id, $student_enrol_id, $next_attempt, '$feedback_esc')"
+            );
+            $success_count++;
+        } else {
+            $fail_count++;
+        }
+    }
+
+    if($success_count > 0){
+        $message = "$success_count student(s) reassigned successfully.";
+        if($fail_count > 0){
+            $message .= " $fail_count could not be reassigned.";
+        }
+        echo json_encode(['status' => 'success', 'message' => $message, 'success_count' => $success_count, 'fail_count' => $fail_count]);
+    } else {
+        echo json_encode(['status' => 'error', 'message' => 'Could not reassign any of the selected students.']);
+    }
+    exit;
+}
+
 // Assessment Manual Pass
 if(@$_POST['action'] == 'assessment_manual_pass'){
     ob_clean();
@@ -8409,6 +9561,7 @@ if(@$_POST['action'] == 'assessment_manual_pass'){
                AND student_enrol_id = $student_enrol_id
                AND assign_status = 'active' LIMIT 1"
         );
+        notify_enrolment_form_unlocked($connection, $student_enrol_id);
         echo json_encode(['status' => 'success', 'message' => 'Student manually passed.']);
     } else {
         echo json_encode(['status' => 'error', 'message' => 'Could not apply manual pass. Record not found.']);

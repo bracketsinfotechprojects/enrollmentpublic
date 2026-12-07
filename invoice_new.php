@@ -49,6 +49,7 @@ if (!empty($courses_arr)) {
     $cr = mysqli_query($connection, "SELECT course_id, course_sname, course_name, IFNULL(course_fee,0) AS course_fee FROM courses WHERE course_id IN ($in)");
     while ($c = mysqli_fetch_assoc($cr)) $course_rows[] = $c;
 }
+$is_multi_course = count($course_rows) > 1;
 ?>
 <!doctype html>
 <html lang="en">
@@ -76,6 +77,11 @@ if (!empty($courses_arr)) {
         }
         .field-label { font-size: 0.78rem; color: #6c757d; font-weight: 600; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 2px; }
         .field-value { font-size: 0.92rem; color: #212529; }
+        #btn-create-invoice:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            pointer-events: auto;
+        }
     </style>
 </head>
 <body data-topbar="colored">
@@ -166,10 +172,6 @@ if (!empty($courses_arr)) {
                                     <div class="field-label">Mobile</div>
                                     <div class="field-value"><?php echo val($r['mobile_num']); ?></div>
                                 </div>
-                                <div class="col-md-4">
-                                    <div class="field-label">Home Phone</div>
-                                    <div class="field-value"><?php echo val($r['home_phone']); ?></div>
-                                </div>
                                 <div class="col-md-6">
                                     <div class="field-label">Address</div>
                                     <div class="field-value">
@@ -183,14 +185,6 @@ if (!empty($courses_arr)) {
                                         echo $addr ? htmlspecialchars(implode(', ', $addr)) : '—';
                                         ?>
                                     </div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="field-label">Birth Country</div>
-                                    <div class="field-value"><?php echo val($r['birth_country']); ?></div>
-                                </div>
-                                <div class="col-md-3">
-                                    <div class="field-label">Enquiry ID</div>
-                                    <div class="field-value"><?php echo val($r['enquiry_id']); ?></div>
                                 </div>
                             </div>
                         </div>
@@ -212,8 +206,8 @@ if (!empty($courses_arr)) {
                                         <?php foreach ($course_rows as $i => $c): ?>
                                         <tr>
                                             <td><?php echo $i + 1; ?></td>
-                                            <td><?php echo htmlspecialchars($c['course_sname']); ?></td>
                                             <td><?php echo htmlspecialchars($c['course_name']); ?></td>
+                                            <td><?php echo htmlspecialchars($c['course_sname']); ?></td>
                                         </tr>
                                         <?php endforeach; ?>
                                     </tbody>
@@ -246,7 +240,17 @@ if (!empty($courses_arr)) {
                             <div class="card-body">
                                 <div class="row align-items-center g-3">
                                     <div class="col-md-4">
-                                        <label class="form-label fw-semibold">Course Fee (AUD)</label>
+                                        <label class="form-label fw-semibold" for="payment_mode">Payment Mode <span class="text-danger">*</span></label>
+                                        <select id="payment_mode" class="form-select" onchange="onPaymentModeChange()" required>
+                                            <option value="" selected disabled>Choose Payment Mode</option>
+                                            <option value="one_time">One-Time Payment</option>
+                                            <option value="installment">Installment Payment</option>
+                                        </select>
+                                        <div class="invalid-feedback mode-err">Please choose a payment mode.</div>
+                                        <div class="form-text text-muted">Select payment schedule mode</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label fw-semibold" for="course_fee_display">Course Fee (AUD) <span class="text-danger">*</span></label>
                                         <div class="input-group">
                                             <span class="input-group-text">$</span>
                                             <input type="number" id="course_fee_display" class="form-control"
@@ -254,9 +258,9 @@ if (!empty($courses_arr)) {
                                                        $total_fee = array_sum(array_column($course_rows, 'course_fee'));
                                                        echo number_format($total_fee, 2, '.', '');
                                                    ?>"
-                                                   step="0.01" min="0" readonly>
+                                                   step="0.01" min="0" required placeholder="0.00">
                                         </div>
-                                        <div class="form-text text-muted">Total fee for all enrolled courses</div>
+                                        <div class="form-text text-muted">Total course fee (editable)</div>
                                     </div>
                                 </div>
                             </div>
@@ -268,8 +272,8 @@ if (!empty($courses_arr)) {
                         <div class="card">
                             <div class="card-body">
                                 <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h5 class="card-title mb-0">Invoice Installments</h5>
-                                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="addRow()">
+                                    <h5 class="card-title mb-0" id="section-invoice-title">Invoice Installments</h5>
+                                    <button type="button" id="btn-add-installment" class="btn btn-outline-primary btn-sm" onclick="addRow()">
                                         <i class="mdi mdi-plus me-1"></i>Add Installment
                                     </button>
                                 </div>
@@ -282,7 +286,10 @@ if (!empty($courses_arr)) {
                                         <table class="table table-bordered align-middle mb-0" id="installment-table">
                                             <thead class="table-light">
                                                 <tr>
+                                                    <th style="min-width:160px">Payment Type <span class="text-danger">*</span></th>
+                                                    <?php if ($is_multi_course): ?>
                                                     <th style="min-width:160px">Course <span class="text-danger">*</span></th>
+                                                    <?php endif; ?>
                                                     <th style="min-width:130px">Invoice Type <span class="text-danger">*</span></th>
                                                     <th style="min-width:120px">Funding Type <span class="text-danger">*</span></th>
                                                     <th style="min-width:100px">Currency <span class="text-danger">*</span></th>
@@ -291,7 +298,7 @@ if (!empty($courses_arr)) {
                                                     <th style="min-width:130px">Issue Date <span class="text-danger">*</span></th>
                                                     <th style="min-width:130px">Due Date <span class="text-danger">*</span></th>
                                                     <th style="min-width:160px">Additional Note</th>
-                                                    <th style="width:46px"></th>
+                                                    <th style="width:46px" class="col-action"></th>
                                                 </tr>
                                             </thead>
                                             <tbody id="installment-body">
@@ -299,21 +306,21 @@ if (!empty($courses_arr)) {
                                             </tbody>
                                             <tfoot>
                                                 <tr class="table-light fw-semibold">
-                                                    <td colspan="4" class="text-end">Totals</td>
+                                                    <td colspan="<?php echo $is_multi_course ? 5 : 4; ?>" class="text-end">Totals</td>
                                                     <td id="total-amount">$0.00</td>
                                                     <td id="total-gst">$0.00</td>
                                                     <td colspan="4"></td>
                                                 </tr>
                                             </tfoot>
                                         </table>
-                                        <div class="text-muted mt-1" style="font-size:0.8rem;">
+                                        <div id="installment-limit-info" class="text-muted mt-1" style="font-size:0.8rem;">
                                             <i class="ti ti-info-circle me-1"></i>Maximum amount per installment (excl. tax): <strong>$1,500.00</strong>
                                         </div>
                                         <div id="fee-match-msg" class="mt-2"></div>
                                     </div>
 
                                     <div class="mt-3 d-flex justify-content-end">
-                                        <button type="button" class="btn btn-primary px-4" onclick="submitInvoice()">
+                                        <button type="button" id="btn-create-invoice" class="btn btn-primary px-4" onclick="submitInvoice()" disabled>
                                             <i class="mdi mdi-file-document-outline me-1"></i> Create Invoice
                                         </button>
                                     </div>
@@ -333,75 +340,335 @@ if (!empty($courses_arr)) {
 
 <script>
 const COURSES = <?php echo json_encode(array_map(function($c) {
-    return ['id' => $c['course_id'], 'label' => $c['course_sname'] . ' – ' . $c['course_name']];
+    return ['id' => $c['course_id'], 'label' => $c['course_name'] . '-' . $c['course_sname']];
 }, $course_rows)); ?>;
+const IS_MULTI_COURSE = <?php echo $is_multi_course ? 'true' : 'false'; ?>;
 
 const INVOICE_TYPES  = ['Course Fee', 'Tuition Fee', 'Registration Fee', 'RPL/CT Application Fee', 'Material Fee', 'Re-assessment Fee', 'RPL', 'Other'];
 const FUNDING_TYPES  = ['Fee-for-Service', 'Government Funded', 'Apprenticeship/Traineeship', 'International Student', 'VET Student Loan', 'Employer Funded', 'Other'];
 const CURRENCIES     = ['AUD $', 'AUD', 'USD', 'GBP', 'EUR', 'NZD'];
 
 let rowCount = 0;
+const INSTALLMENT_LIMIT = 1500;
+const MAX_ROWS_ONE_TIME = 2; // Maximum allowable rows in One-Time Payment mode
+let previousPaymentMode = '';
 
-function buildSelect(name, options, valueKey, labelKey) {
-    let html = `<select class="form-control form-control-sm" name="${name}" required>`;
-    html += `<option value="">Select</option>`;
-    options.forEach(o => {
-        const v = valueKey ? o[valueKey] : o;
-        const l = labelKey ? o[labelKey] : o;
-        html += `<option value="${v}">${l}</option>`;
+function updateRemoveButtons() {
+    const rows = document.querySelectorAll('#installment-body tr');
+    rows.forEach(tr => {
+        const btn = tr.querySelector('.btn-remove-row');
+        if (btn) {
+            btn.style.display = (rows.length <= 1) ? 'none' : '';
+        }
     });
-    html += `</select>`;
-    return html;
+}
+
+function updateAddButton() {
+    const btnAdd = document.getElementById('btn-add-installment');
+    if (!btnAdd) return;
+    const mode = document.getElementById('payment_mode') ? document.getElementById('payment_mode').value : '';
+    const rows = document.querySelectorAll('#installment-body tr');
+
+    if (!mode) {
+        btnAdd.disabled = true;
+        btnAdd.title = 'Choose a payment mode first';
+    } else if (mode === 'one_time') {
+        if (rows.length >= MAX_ROWS_ONE_TIME) {
+            btnAdd.disabled = true;
+            btnAdd.title = 'Maximum ' + MAX_ROWS_ONE_TIME + ' rows for One-Time Payment';
+        } else {
+            btnAdd.disabled = false;
+            btnAdd.title = '';
+        }
+    } else {
+        btnAdd.disabled = false;
+        btnAdd.title = '';
+    }
+}
+
+function onPaymentModeChange() {
+    const select = document.getElementById('payment_mode');
+    const mode = select ? select.value : '';
+    const btnAdd = document.getElementById('btn-add-installment');
+    const limitInfo = document.getElementById('installment-limit-info');
+    const sectionTitle = document.getElementById('section-invoice-title');
+    const tbody = document.getElementById('installment-body');
+    const feeInput = document.getElementById('course_fee_display');
+    const courseFee = parseFloat(feeInput ? feeInput.value : 0) || 0;
+
+    if (mode && select) {
+        select.classList.remove('is-invalid');
+    }
+
+    if (mode === 'one_time') {
+        while (tbody.querySelectorAll('tr').length > MAX_ROWS_ONE_TIME) {
+            tbody.lastElementChild.remove();
+        }
+        if (tbody.querySelectorAll('tr').length === 0) {
+            addRow();
+        }
+
+        if (btnAdd) btnAdd.style.display = '';
+        if (limitInfo) limitInfo.style.display = 'none';
+        if (sectionTitle) sectionTitle.textContent = 'Invoice Payment';
+
+        tbody.querySelectorAll('.amount-input').forEach(amtInput => {
+            amtInput.removeAttribute('max');
+            amtInput.classList.remove('is-invalid');
+            const err = amtInput.parentElement.querySelector('.amt-limit-err');
+            if (err) err.remove();
+        });
+
+        const firstRow = tbody.querySelector('tr');
+        if (firstRow) {
+            const amtInput = firstRow.querySelector('.amount-input');
+            if (amtInput && (amtInput.value.trim() === '' || parseFloat(amtInput.value) === 0) && courseFee > 0) {
+                amtInput.value = courseFee.toFixed(2);
+            }
+        }
+    } else if (mode === 'installment') {
+        if (btnAdd) btnAdd.style.display = '';
+        if (limitInfo) limitInfo.style.display = '';
+        if (sectionTitle) sectionTitle.textContent = 'Invoice Installments';
+
+        tbody.querySelectorAll('.amount-input').forEach(amtInput => {
+            amtInput.setAttribute('max', '1500');
+        });
+
+        // Reset Payment Type to Initial Payment and lock it when switching to Installment Payment
+        const firstRow = tbody.querySelector('tr');
+        if (firstRow) {
+            firstRow.dataset.unlocked = 'false';
+            firstRow.dataset.manual = 'false';
+            const ptInput = firstRow.querySelector('.payment-type-input');
+            if (ptInput) {
+                ptInput.setAttribute('readonly', 'readonly');
+                ptInput.value = 'Initial Payment';
+            }
+            const lockBtn = firstRow.querySelector('.btn-toggle-lock');
+            if (lockBtn) {
+                lockBtn.title = 'Unlock to edit';
+                lockBtn.classList.remove('btn-secondary');
+                lockBtn.classList.add('btn-outline-secondary');
+                const icon = lockBtn.querySelector('i');
+                if (icon) icon.className = 'ti ti-lock';
+            }
+        }
+    } else {
+        if (btnAdd) btnAdd.style.display = '';
+        if (limitInfo) limitInfo.style.display = '';
+        if (sectionTitle) sectionTitle.textContent = 'Invoice Installments';
+    }
+
+    if (mode) {
+        previousPaymentMode = mode;
+    }
+    renumberAutomaticRows();
+    updateRemoveButtons();
+    updateAddButton();
+    recalcTotals();
+}
+
+function renumberAutomaticRows() {
+    const rows = Array.from(document.querySelectorAll('#installment-body tr'));
+    if (rows.length === 0) return;
+    const mode = document.getElementById('payment_mode') ? document.getElementById('payment_mode').value : 'installment';
+
+    if (mode === 'one_time') {
+        const tr = rows[0];
+        if (tr.dataset.manual !== 'true') {
+            const inp = tr.querySelector('.payment-type-input');
+            if (inp) inp.value = 'One-Time Payment';
+        }
+        return;
+    }
+
+    // 1. Gather all values currently used by manual rows (normalized: trimmed & lowercase)
+    const usedValues = new Set();
+    rows.forEach(tr => {
+        if (tr.dataset.manual === 'true') {
+            const inp = tr.querySelector('.payment-type-input');
+            const val = inp ? inp.value.trim().toLowerCase() : '';
+            if (val) usedValues.add(val);
+        }
+    });
+
+    // 2. Assign the next free canonical value to automatic rows
+    rows.forEach((tr, pos) => {
+        if (tr.dataset.manual !== 'true') {
+            const inp = tr.querySelector('.payment-type-input');
+            let assignedVal = '';
+
+            // Row 1 (pos 0) gets "Initial Payment" if not already used by a manual row
+            if (pos === 0 && !usedValues.has('initial payment')) {
+                assignedVal = 'Initial Payment';
+            } else {
+                // For any other row (or if "initial payment" was taken), find next free "Instalment: k"
+                let k = 1;
+                while (usedValues.has(`instalment: ${k}`)) {
+                    k++;
+                }
+                assignedVal = `Instalment: ${k}`;
+            }
+
+            if (inp) {
+                inp.value = assignedVal;
+            }
+            usedValues.add(assignedVal.trim().toLowerCase());
+        }
+    });
+}
+
+function toggleLock(idx) {
+    const tr = document.getElementById(`row-${idx}`);
+    if (!tr) return;
+    const isUnlocked = (tr.dataset.unlocked === 'true');
+    const inp = tr.querySelector('.payment-type-input');
+    const btn = tr.querySelector('.btn-toggle-lock');
+    const icon = btn ? btn.querySelector('i') : null;
+    const mode = document.getElementById('payment_mode') ? document.getElementById('payment_mode').value : 'installment';
+
+    if (!isUnlocked) {
+        tr.dataset.unlocked = 'true';
+        tr.dataset.manual = 'true';
+        if (inp) {
+            inp.removeAttribute('readonly');
+            inp.focus();
+        }
+        if (icon) {
+            icon.className = 'ti ti-lock-open';
+        }
+        if (btn) {
+            btn.title = 'Lock';
+            btn.classList.remove('btn-outline-secondary');
+            btn.classList.add('btn-secondary');
+        }
+    } else {
+        tr.dataset.unlocked = 'false';
+        if (inp) {
+            inp.setAttribute('readonly', 'readonly');
+            if (!inp.value.trim()) {
+                if (mode === 'one_time') {
+                    inp.value = 'One-Time Payment';
+                } else {
+                    const rows = Array.from(document.querySelectorAll('#installment-body tr'));
+                    const pos = rows.indexOf(tr);
+                    inp.value = (pos === 0) ? 'Initial Payment' : ('Instalment: ' + pos);
+                }
+            }
+        }
+        if (icon) {
+            icon.className = 'ti ti-lock';
+        }
+        if (btn) {
+            btn.title = 'Unlock to edit';
+            btn.classList.remove('btn-secondary');
+            btn.classList.add('btn-outline-secondary');
+        }
+    }
 }
 
 function addRow() {
+    const mode = document.getElementById('payment_mode') ? document.getElementById('payment_mode').value : '';
+    const currentRows = document.querySelectorAll('#installment-body tr').length;
+    if (!mode && currentRows >= 1) return;
+    if (mode === 'one_time' && currentRows >= MAX_ROWS_ONE_TIME) return;
+
     const idx = rowCount++;
     const tbody = document.getElementById('installment-body');
     const tr = document.createElement('tr');
     tr.id = `row-${idx}`;
+    tr.dataset.manual = 'false';
+    tr.dataset.unlocked = 'false';
 
-    let courseOpts = `<option value="">Select</option>`;
-    COURSES.forEach(c => courseOpts += `<option value="${c.id}">${c.label}</option>`);
+    let courseCellHtml = '';
+    if (IS_MULTI_COURSE) {
+        let courseOpts = `<option value="">Select</option>`;
+        COURSES.forEach(c => courseOpts += `<option value="${c.id}">${c.label}</option>`);
+        courseCellHtml = `<td><select class="form-control form-control-sm" name="installments[${idx}][course_id]" required>${courseOpts}</select></td>`;
+    } else {
+        const defaultCourseId = COURSES.length > 0 ? COURSES[0].id : '';
+        courseCellHtml = `<input type="hidden" name="installments[${idx}][course_id]" value="${defaultCourseId}">`;
+    }
 
-    let typeOpts   = `<option value="">Select</option>` + INVOICE_TYPES.map(t => `<option>${t}</option>`).join('');
-    let fundOpts   = `<option value="">Select</option>` + FUNDING_TYPES.map(t => `<option>${t}</option>`).join('');
-    let currOpts   = CURRENCIES.map((c, i) => `<option${i===0?' selected':''}>${c}</option>`).join('');
+    let typeOpts = `<option value="">Select</option>` + INVOICE_TYPES.map(t => `<option>${t}</option>`).join('');
+    let fundOpts = `<option value="">Select</option>` + FUNDING_TYPES.map(t => `<option>${t}</option>`).join('');
+    let currOpts = CURRENCIES.map((c, i) => `<option${i===0?' selected':''}>${c}</option>`).join('');
+    const maxAttr = (mode === 'one_time') ? '' : 'max="1500"';
 
     tr.innerHTML = `
-        <td><select class="form-control form-control-sm" name="installments[${idx}][course_id]" required>${courseOpts}</select></td>
+        <td>
+            <div class="input-group input-group-sm">
+                <input type="text" class="form-control form-control-sm payment-type-input" maxlength="60" readonly required placeholder="Payment Type" oninput="this.closest('tr').dataset.manual='true'">
+                <button type="button" class="btn btn-outline-secondary btn-sm btn-toggle-lock" onclick="toggleLock(${idx})" title="Unlock to edit" style="padding:0 8px;">
+                    <i class="ti ti-lock"></i>
+                </button>
+            </div>
+            ${!IS_MULTI_COURSE ? courseCellHtml : ''}
+        </td>
+        ${IS_MULTI_COURSE ? courseCellHtml : ''}
         <td><select class="form-control form-control-sm" name="installments[${idx}][invoice_type]" required>${typeOpts}</select></td>
         <td><select class="form-control form-control-sm" name="installments[${idx}][funding_type]" required>${fundOpts}</select></td>
         <td><select class="form-control form-control-sm" name="installments[${idx}][currency]">${currOpts}</select></td>
-        <td><input type="number" class="form-control form-control-sm amount-input" name="installments[${idx}][amount]" placeholder="0.00" step="0.01" min="0" max="1500" required oninput="recalcTotals()"></td>
+        <td><input type="number" class="form-control form-control-sm amount-input" name="installments[${idx}][amount]" placeholder="0.00" step="0.01" min="0" ${maxAttr} required oninput="recalcTotals()"></td>
         <td><input type="number" class="form-control form-control-sm gst-input"    name="installments[${idx}][gst_amount]" placeholder="0.00" step="0.01" min="0" oninput="recalcTotals()"></td>
         <td><input type="date"   class="form-control form-control-sm" name="installments[${idx}][issue_date]" required></td>
         <td><input type="date"   class="form-control form-control-sm" name="installments[${idx}][due_date]"   required></td>
         <td><textarea class="form-control form-control-sm" name="installments[${idx}][additional_note]" rows="2" placeholder="Optional note…" style="resize:vertical;min-height:58px;"></textarea></td>
         <td class="text-center">
-            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(${idx})" title="Remove">
+            <button type="button" class="btn btn-sm btn-outline-danger btn-remove-row" onclick="removeRow(${idx})" title="Remove">
                 <i class="ti ti-trash"></i>
             </button>
         </td>`;
 
     tbody.appendChild(tr);
+    renumberAutomaticRows();
+    updateRemoveButtons();
+    updateAddButton();
     recalcTotals();
 }
 
 function removeRow(idx) {
+    const rowsBefore = document.querySelectorAll('#installment-body tr');
+    if (rowsBefore.length <= 1) return;
+
     const tr = document.getElementById(`row-${idx}`);
     if (tr) tr.remove();
-    recalcTotals();
-    if (document.getElementById('installment-body').children.length === 0) rowCount = 0;
+    const rows = document.querySelectorAll('#installment-body tr');
+    if (rows.length === 0) {
+        rowCount = 0;
+        addRow();
+    } else {
+        renumberAutomaticRows();
+        updateRemoveButtons();
+        updateAddButton();
+        recalcTotals();
+    }
 }
 
-const INSTALLMENT_LIMIT = 1500;
-
 function recalcTotals() {
+    const mode = document.getElementById('payment_mode') ? document.getElementById('payment_mode').value : '';
+    const isOneTime = (mode === 'one_time');
+
     let sumAmt = 0, sumGst = 0;
-    document.querySelectorAll('.amount-input').forEach(el => {
-        const val = parseFloat(el.value) || 0;
-        sumAmt += val;
-        if (val > INSTALLMENT_LIMIT) {
+    let hasInvalidAmount = false;
+    const amountInputs = document.querySelectorAll('.amount-input');
+    if (amountInputs.length === 0) {
+        hasInvalidAmount = true;
+    }
+
+    amountInputs.forEach(el => {
+        const valStr = el.value.trim();
+        const val = parseFloat(valStr);
+        if (valStr === '' || isNaN(val) || val <= 0) {
+            hasInvalidAmount = true;
+        } else {
+            sumAmt += val;
+        }
+
+        // $1,500 limit is enforced ONLY in installment mode
+        if (!isOneTime && val > INSTALLMENT_LIMIT) {
+            hasInvalidAmount = true;
             el.classList.add('is-invalid');
             let err = el.parentElement.querySelector('.amt-limit-err');
             if (!err) {
@@ -416,57 +683,99 @@ function recalcTotals() {
             if (err) err.remove();
         }
     });
+
     document.querySelectorAll('.gst-input').forEach(el => sumGst += parseFloat(el.value) || 0);
 
     document.getElementById('total-amount').textContent = '$' + sumAmt.toFixed(2);
     document.getElementById('total-gst').textContent    = '$' + sumGst.toFixed(2);
 
-    // Compare total installments against course fee
-    const courseFee = parseFloat(document.getElementById('course_fee_display').value) || 0;
+    // Dynamic Course Fee Validation: Compare total amount against course fee
+    const feeInput  = document.getElementById('course_fee_display');
+    const courseFee = parseFloat(feeInput ? feeInput.value : 0) || 0;
     const feeMsg    = document.getElementById('fee-match-msg');
+    const sumCents  = Math.round(sumAmt * 100);
+    const feeCents  = Math.round(courseFee * 100);
+    const label     = isOneTime ? 'Payment amount' : 'Total installments';
+
     if (courseFee > 0) {
         const diff = Math.abs(sumAmt - courseFee);
-        if (diff < 0.01) {
+        if (diff < 0.005) {
             feeMsg.className = 'mt-2 text-success fw-semibold';
-            feeMsg.textContent = '✓ Total installments match the course fee ($' + courseFee.toFixed(2) + ').';
+            feeMsg.textContent = isOneTime
+                ? '✓ Payment amount matches the course fee ($' + courseFee.toFixed(2) + ').'
+                : '✓ Total installments match the course fee ($' + courseFee.toFixed(2) + ').';
         } else if (sumAmt < courseFee) {
             feeMsg.className = 'mt-2 text-warning fw-semibold';
-            feeMsg.textContent = '⚠ Total installments $' + sumAmt.toFixed(2) + ' are less than the course fee $' + courseFee.toFixed(2) + ' (remaining: $' + (courseFee - sumAmt).toFixed(2) + ').';
+            feeMsg.textContent = '⚠ ' + label + ' $' + sumAmt.toFixed(2) + ' is less than the course fee $' + courseFee.toFixed(2) + ' (remaining: $' + (courseFee - sumAmt).toFixed(2) + ').';
         } else {
             feeMsg.className = 'mt-2 text-danger fw-semibold';
-            feeMsg.textContent = '✗ Total installments $' + sumAmt.toFixed(2) + ' exceed the course fee $' + courseFee.toFixed(2) + ' (over by: $' + (sumAmt - courseFee).toFixed(2) + ').';
+            feeMsg.textContent = '✗ ' + label + ' $' + sumAmt.toFixed(2) + ' exceeds the course fee $' + courseFee.toFixed(2) + ' (over by: $' + (sumAmt - courseFee).toFixed(2) + ').';
         }
     } else {
-        feeMsg.className = '';
-        feeMsg.textContent = '';
+        feeMsg.className = 'mt-2 text-danger fw-semibold';
+        feeMsg.textContent = 'Please enter a valid course fee.';
+    }
+
+    // Check all required visible inputs in the table
+    let allRequiredFilled = true;
+    document.querySelectorAll('#installment-body [required]').forEach(el => {
+        if (!el.value || !el.value.trim()) {
+            allRequiredFilled = false;
+        }
+    });
+
+    const isMatch = (mode !== '') && (amountInputs.length > 0) && !hasInvalidAmount && (courseFee > 0) && (sumCents === feeCents);
+    const btn = document.getElementById('btn-create-invoice');
+    if (btn) {
+        btn.disabled = !(isMatch && allRequiredFilled);
     }
 }
 
 function submitInvoice() {
+    const btn = document.getElementById('btn-create-invoice');
+    if (btn && btn.disabled) {
+        return;
+    }
+
+    const selectMode = document.getElementById('payment_mode');
+    const mode = selectMode ? selectMode.value : '';
+    if (!mode) {
+        if (selectMode) {
+            selectMode.classList.add('is-invalid');
+            selectMode.focus();
+        }
+        return;
+    }
+    const isOneTime = (mode === 'one_time');
+
     const tbody = document.getElementById('installment-body');
     const rows  = tbody.querySelectorAll('tr');
     if (rows.length === 0) {
-        alert('Please add at least one installment.');
+        alert(isOneTime ? 'Please enter payment details.' : 'Please add at least one installment.');
         return;
     }
 
-    let limitExceeded = false;
-    tbody.querySelectorAll('.amount-input').forEach(el => {
-        if ((parseFloat(el.value) || 0) > INSTALLMENT_LIMIT) limitExceeded = true;
-    });
-    if (limitExceeded) {
-        alert('One or more installment amounts exceed $1,500.00. Please correct them before submitting.');
-        return;
+    if (!isOneTime) {
+        let limitExceeded = false;
+        tbody.querySelectorAll('.amount-input').forEach(el => {
+            if ((parseFloat(el.value) || 0) > INSTALLMENT_LIMIT) limitExceeded = true;
+        });
+        if (limitExceeded) {
+            alert('One or more installment amounts exceed $1,500.00. Please correct them before submitting.');
+            return;
+        }
     }
 
     const courseFee  = parseFloat(document.getElementById('course_fee_display').value) || 0;
-    if (courseFee > 0) {
-        let sumAmt = 0;
-        tbody.querySelectorAll('.amount-input').forEach(el => sumAmt += parseFloat(el.value) || 0);
-        if (sumAmt > courseFee + 0.009) {
-            alert('Total installments ($' + sumAmt.toFixed(2) + ') cannot exceed the course fee ($' + courseFee.toFixed(2) + ').');
-            return;
-        }
+    const feeCents   = Math.round(courseFee * 100);
+    let sumAmt = 0;
+    tbody.querySelectorAll('.amount-input').forEach(el => sumAmt += parseFloat(el.value) || 0);
+    const sumCents   = Math.round(sumAmt * 100);
+
+    if (courseFee <= 0 || sumCents !== feeCents) {
+        const label = isOneTime ? 'Payment amount' : 'Total installments';
+        alert(label + ' ($' + sumAmt.toFixed(2) + ') must equal the course fee ($' + courseFee.toFixed(2) + ').');
+        return;
     }
 
     let valid = true;
@@ -478,15 +787,38 @@ function submitInvoice() {
 
     // Collect installments into a plain array
     const installments = [];
-    rows.forEach(tr => {
+    rows.forEach((tr, pos) => {
         const get = name => (tr.querySelector(`[name*="${name}"]`) || {}).value || '';
+
+        // Payment type: plain text from input, fallback to default, max 60 chars
+        const inp = tr.querySelector('.payment-type-input');
+        let paymentType = inp ? inp.value.trim() : '';
+        if (!paymentType) {
+            if (isOneTime) {
+                paymentType = 'One-Time Payment';
+            } else {
+                paymentType = (pos === 0) ? 'Initial Payment' : ('Instalment: ' + pos);
+            }
+        }
+        paymentType = paymentType.substring(0, 60);
+
+        // Course ID: from selector (if multi-course) or hidden input / default course
+        let courseId = '';
+        const courseEl = tr.querySelector('[name*="course_id"]');
+        if (courseEl) {
+            courseId = courseEl.value;
+        } else if (COURSES.length > 0) {
+            courseId = COURSES[0].id;
+        }
+
         installments.push({
-            course_id:    get('course_id'),
-            invoice_type: get('invoice_type'),
-            funding_type: get('funding_type'),
-            currency:     get('currency'),
-            amount:       get('amount'),
-            gst_amount:   get('gst_amount'),
+            course_id:       courseId,
+            payment_type:    paymentType,
+            invoice_type:    get('invoice_type'),
+            funding_type:    get('funding_type'),
+            currency:        get('currency'),
+            amount:          get('amount'),
+            gst_amount:      get('gst_amount'),
             issue_date:      get('issue_date'),
             due_date:        get('due_date'),
             additional_note: (tr.querySelector(`[name*="additional_note"]`) || {}).value || '',
@@ -496,7 +828,11 @@ function submitInvoice() {
     const data = new FormData();
     data.append('enrolment_id',      document.querySelector('[name="enrolment_id"]').value);
     data.append('student_user_id',   document.querySelector('[name="student_user_id"]').value);
+    data.append('payment_mode',      mode);
+    data.append('course_fee',        courseFee);
     data.append('installments_json', JSON.stringify(installments));
+
+    btn.disabled = true;
 
     fetch('invoice_save.php', { method: 'POST', body: data })
         .then(r => r.text())
@@ -505,19 +841,59 @@ function submitInvoice() {
             try { res = JSON.parse(text); } catch(e) {
                 console.error('Server response:', text);
                 alert('Server error:\n' + text.substring(0, 300));
+                btn.disabled = false;
                 return;
             }
             if (res.success) {
                 window.location.href = 'invoice_view.php?id=' + res.invoice_id;
             } else {
                 alert('Error: ' + (res.message || 'Could not create invoice.'));
+                btn.disabled = false;
             }
         })
-        .catch(err => alert('Request failed: ' + err.message));
+        .catch(err => {
+            alert('Request failed: ' + err.message);
+            btn.disabled = false;
+        });
 }
 
-// Start with one row
+// Prevent Enter key submitting or triggering form submission when button is disabled
+const invoiceForm = document.getElementById('invoice-form');
+if (invoiceForm) {
+    invoiceForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const btn = document.getElementById('btn-create-invoice');
+        if (!btn || btn.disabled) return false;
+        submitInvoice();
+    });
+    invoiceForm.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            const btn = document.getElementById('btn-create-invoice');
+            if (!btn || btn.disabled) {
+                e.preventDefault();
+                return false;
+            }
+        }
+    });
+}
+
+// Re-check on input/change/paste across installment inputs & course fee
+const instTbody = document.getElementById('installment-body');
+if (instTbody) {
+    instTbody.addEventListener('input', recalcTotals);
+    instTbody.addEventListener('change', recalcTotals);
+    instTbody.addEventListener('paste', () => setTimeout(recalcTotals, 0));
+}
+const feeInput = document.getElementById('course_fee_display');
+if (feeInput) {
+    feeInput.addEventListener('input', recalcTotals);
+    feeInput.addEventListener('change', recalcTotals);
+}
+
+// Start with one row & evaluate initial state
 addRow();
+onPaymentModeChange();
+document.addEventListener('DOMContentLoaded', recalcTotals);
 </script>
 </body>
 </html>
