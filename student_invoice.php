@@ -155,7 +155,7 @@ $status_badge = ['pending' => 'warning', 'paid' => 'success', 'overdue' => 'dang
                                 </span>
                             </div>
                             <div class="col-md-6 text-md-end mt-2 mt-md-0">
-                                <div class="field-label">Grand Total (inc. GST)</div>
+                                <div class="field-label">Grand Total (inc. Tax)</div>
                                 <div class="field-value fs-4 fw-bold text-primary">
                                     $<?php echo number_format($total_inc_gst, 2); ?>
                                 </div>
@@ -204,7 +204,7 @@ $status_badge = ['pending' => 'warning', 'paid' => 'success', 'overdue' => 'dang
                                 <?php else: ?>
                                     <?php foreach ($installments as $i => $inst):
                                         $course_label = ($inst['course_sname'] && $inst['course_name'])
-                                            ? htmlspecialchars($inst['course_sname'] . ' – ' . $inst['course_name'])
+                                            ? htmlspecialchars($inst['course_name'] . '-' . $inst['course_sname'])
                                             : '—';
                                         $inst_total = floatval($inst['amount']) + floatval($inst['gst_amount']);
                                         $ibadge     = $inst['status'] === 'paid' ? 'success' : 'warning';

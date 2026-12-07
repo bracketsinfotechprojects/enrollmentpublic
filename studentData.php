@@ -143,7 +143,7 @@ if(isset($_GET['check'])){
                                                     <div class="mb-3">
                                                         <label class="form-label" for="validationCustom02">Course</label>
                                                         <div class="">
-                                                        <p><?php echo $courses['course_sname'].'-'.$courses['course_name'];  ?></p>
+                                                        <p><?php echo $courses['course_name'] . '-' . $courses['course_sname'];  ?></p>
                                                         </div>
                                                     </div>
                                                 </div>

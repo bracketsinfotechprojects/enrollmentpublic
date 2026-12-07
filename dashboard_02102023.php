@@ -708,7 +708,7 @@ if(isset($_SESSION['user_type'])){
                                                     $coursesName='<div class="td_scroll_height">';
                                                     foreach($coursesNames as $value){
                                                         $courses=mysqli_fetch_array(mysqli_query($connection,"SELECT * from courses where course_status!=1 AND course_id=".$value));
-                                                        $coursesName.= $courses['course_sname'].'-'.$courses['course_name']." , <br>"; 
+                                                        $coursesName.= $courses['course_name'] . '-' . $courses['course_sname']." , <br>"; 
                                                     }
                                                     $coursesNamePos = strrpos($coursesName, ',');
                                                     $coursesName = substr($coursesName, 0, $coursesNamePos);

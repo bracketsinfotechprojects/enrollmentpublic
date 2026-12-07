@@ -15,7 +15,7 @@ $appointments_pages = array('appointment_booking', 'appointment_blocks', 'appoin
 $course_forms_pages = array('course_cancellations_list', 'course_extensions_list', 'course_list');
 $invoices_pages         = array('invoices_list', 'invoices_create', 'invoice_track');
 $student_invoice_pages  = array('student_invoice', 'student_invoice_view');
-$assessment_pages       = array('assessment_list', 'assessment_result', 'assessment_new');
+$assessment_pages       = array('assessment_list', 'assessment_result', 'assessment_new', 'assessment_assigned');
 
 $is_enquiries_active       = in_array($current_page, $enquiries_pages, true);
 $is_enrolment_active       = in_array($current_page, $enrolment_pages, true);
@@ -103,7 +103,7 @@ if ($is_student_sidebar && isset($_SESSION['user_id']) && $_SESSION['user_id'] !
                                         
                                         <li><a href="enrolment.php" class="<?php echo $current_page === 'enrolment' ? 'active' : ''; ?>">Enrolment (Legacy)</a></li>
                                         <li><a href="enrolment_online.php" class="<?php echo $current_page === 'enrolment_online' ? 'active' : ''; ?>">Enrolment Form (Online)</a></li>
-                                        <li><a href="enrolment_form_new.php" class="<?php echo $current_page === 'enrolment_form_new' ? 'active' : ''; ?>">Enrolment Form New</a></li>
+                                        <!-- <li><a href="enrolment_form_new.php" class="<?php echo $current_page === 'enrolment_form_new' ? 'active' : ''; ?>">Enrolment Form New</a></li> -->
                                         <li><a href="enrolment_list.php" class="<?php echo $current_page === 'enrolment_list' ? 'active' : ''; ?>">Enrolment List</a></li>
                                         <li><a href="latest_enrolment.php" class="<?php echo $current_page === 'latest_enrolment' ? 'active' : ''; ?>">Latest Enrolment</a></li>
                                     </ul>
@@ -171,7 +171,9 @@ if ($is_student_sidebar && isset($_SESSION['user_id']) && $_SESSION['user_id'] !
                                     <ul>
                                         <li><a href="invoices_list.php" class="<?php echo $current_page === 'invoices_list' ? 'active' : ''; ?>">Invoice List</a></li>
                                         <li><a href="invoices_create.php" class="<?php echo $current_page === 'invoices_create' ? 'active' : ''; ?>">Create Invoice</a></li>
+                                        <?php /* Hidden from sidebar — page still reachable directly
                                         <li><a href="invoice_track.php" class="<?php echo $current_page === 'invoice_track' ? 'active' : ''; ?>">Track &amp; Follow-up</a></li>
+                                        */ ?>
                                     </ul>
                                 </li>
                                 <?php } ?>
@@ -200,6 +202,7 @@ if ($is_student_sidebar && isset($_SESSION['user_id']) && $_SESSION['user_id'] !
                                         <!-- <li><a href="assessment_list.php" class="<?php echo $current_page === 'assessment_list.php' ? 'active' : ''; ?>">Assessment List</a></li> -->
                                        <li><a href="assessment_list.php" class="<?php echo $current_page === 'assessment_list.php' ? 'active' : ''; ?>">Assessment List</a></li>
                                         <li><a href="assessment_result.php" class="<?php echo $current_page === 'assessment_result.php' ? 'active' : ''; ?>">Assessment Results</a></li>
+                                        <li><a href="assessment_assigned.php" class="<?php echo $current_page === 'assessment_assigned' ? 'active' : ''; ?>">Assign Assessment</a></li>
                                     </ul>
                                 </li>
                                 <!-- <li>

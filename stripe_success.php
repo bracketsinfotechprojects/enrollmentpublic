@@ -134,7 +134,13 @@ if ($stripe_payment_status === 'paid') {
                 $pay_date_fmt = date('d M Y');
                 $year         = date('Y');
 
-                $email_subject = "Payment Confirmation – Invoice $inv_number";
+                // Receipt number = this installment's unique ID (e.g. NCA0002T1)
+                $rcpt_row       = mysqli_fetch_assoc(mysqli_query($connection,
+                    "SELECT invoice_unique_id FROM enrolment_invoice_installments WHERE id=$inst_id LIMIT 1"
+                ));
+                $receipt_number = ($rcpt_row['invoice_unique_id'] ?? '') ?: $inv_number;
+
+                $email_subject = "Payment Confirmation – Receipt No: $receipt_number";
                 $email_body = '<!DOCTYPE html><html><head><meta charset="utf-8">
 <style>
 body{margin:0;padding:0;background:#f2f5fa;font-family:Arial,sans-serif;color:#1e2d45}
@@ -164,17 +170,17 @@ body{margin:0;padding:0;background:#f2f5fa;font-family:Arial,sans-serif;color:#1
   <div class="body">
     <div class="confirm-badge">&#10003; Payment Confirmed</div>
     <div class="greeting">Dear ' . htmlspecialchars($student_name) . ',</div>
-    <p class="intro">Thank you for your payment via Stripe. Your tax invoice is attached to this email as a PDF. Please keep a copy for your records.</p>
+    <p class="intro">Thank you for your payment via Stripe. Your receipt is attached to this email as a PDF. Please keep a copy for your records.</p>
     <div class="stripe-note">&#128274;&nbsp; Secured payment processed via <strong>Stripe</strong> &mdash; your card details are never stored by NCA.</div>
     <table class="detail-table">
-      <tr><td class="lbl">Invoice Number</td><td class="val">' . htmlspecialchars($inv_number) . '</td></tr>
+      <tr><td class="lbl">Receipt Number</td><td class="val">' . htmlspecialchars($receipt_number) . '</td></tr>
       <tr><td class="lbl">Course</td><td class="val">' . htmlspecialchars($course_lbl) . '</td></tr>
-      <tr><td class="lbl">Amount Paid (inc. GST)</td><td class="val"><span class="amount">' . $paid_total . ' AUD</span></td></tr>
+      <tr><td class="lbl">Amount Paid (inc. Tax)</td><td class="val"><span class="amount">' . $paid_total . ' AUD</span></td></tr>
       <tr><td class="lbl">Payment Method</td><td class="val">Stripe (Online Card Payment)</td></tr>
       <tr><td class="lbl">Payment Date</td><td class="val">' . $pay_date_fmt . '</td></tr>
     </table>
     <div class="callout">
-      &#128196;&nbsp; Your tax invoice (<strong>' . htmlspecialchars($inv_number) . '.pdf</strong>) is attached. If you have any questions, contact <a href="mailto:accounts@nationalcollege.edu.au" style="color:#00857a">accounts@nationalcollege.edu.au</a> or call <strong>08 7119 6196</strong>.
+      &#128196;&nbsp; Your receipt (<strong>' . htmlspecialchars($receipt_number) . '.pdf</strong>) is attached. If you have any questions, contact <a href="mailto:accounts@nationalcollege.edu.au" style="color:#00857a">accounts@nationalcollege.edu.au</a> or call <strong>08 7119 6196</strong>.
     </div>
     <p style="margin:20px 0;text-align:center;"><a href="' . APP_URL . '/student_login.php" style="display:inline-block;background:#405189;color:#ffffff;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:600;font-size:14px;">Login to Student Portal</a></p>
   </div>
@@ -185,7 +191,7 @@ body{margin:0;padding:0;background:#f2f5fa;font-family:Arial,sans-serif;color:#1
 </div>
 </body></html>';
 
-                $attach_name = 'NCA-Invoice-' . preg_replace('/[^A-Za-z0-9\-]/', '', $inv_number) . '.pdf';
+                $attach_name = preg_replace('/[^A-Za-z0-9\-]/', '', $receipt_number) . '.pdf';
                 send_mail_with_attachment(
                     $student_email,
                     $email_subject,

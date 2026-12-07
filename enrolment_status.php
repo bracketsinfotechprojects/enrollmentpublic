@@ -59,13 +59,14 @@ if ($enrolment && !empty($enrolment['courses'])) {
             "SELECT course_sname, course_name FROM courses WHERE course_id IN ($cids_str)"
         );
         while ($cr = mysqli_fetch_assoc($cres))
-            $course_names[] = $cr['course_sname'] . ' – ' . $cr['course_name'];
+            $course_names[] = $cr['course_name'] . '-' . $cr['course_sname'];
     }
 }
 
 $status        = $enrolment['status'] ?? '';
 $upd_status    = $enrolment['updated_status'] ?? '';
 $is_complete   = $status === 'complete';
+$is_cancelled  = $status === 'cancelled' || $upd_status === 'cancelled';
 
 // Auto-add manual_pass_reason column if missing
 $col_check = mysqli_query($connection, "SHOW COLUMNS FROM assessment_assignments LIKE 'manual_pass_reason'");
@@ -156,7 +157,15 @@ if ($student_user_id) {
                 <!-- Status banner -->
                 <div class="row mb-4">
                     <div class="col-12">
-                        <?php if ($is_complete): ?>
+                        <?php if ($is_cancelled): ?>
+                        <div class="alert alert-danger d-flex align-items-center gap-3 mb-0" role="alert">
+                            <i class="ti ti-circle-x fs-3"></i>
+                            <div>
+                                <strong>Enrolment Cancelled</strong><br>
+                                <span class="small">Your enrolment has been cancelled by the administrator. Please contact the office if you have any questions.</span>
+                            </div>
+                        </div>
+                        <?php elseif ($is_complete): ?>
                         <div class="alert alert-success d-flex align-items-center gap-3 mb-0" role="alert">
                             <i class="ti ti-circle-check fs-3"></i>
                             <div>
@@ -243,7 +252,7 @@ if ($student_user_id) {
                                     </div>
                                 </div>
                             </div>
-                            <?php if (!$is_complete): ?>
+                            <?php if (!$is_complete && !$is_cancelled): ?>
                             <div class="card-footer bg-transparent">
                                 <a href="student_enrolment_form.php?edit=1" class="btn btn-sm btn-outline-primary">
                                     <i class="ti ti-edit me-1"></i>Edit Enrolment Form
@@ -317,7 +326,7 @@ if ($student_user_id) {
                                 <?php foreach ($steps as $i => $step):
                                     if ($step['done']) {
                                         $cls = 'done'; $ico = 'ti-check';
-                                    } elseif ($i === $active_idx + 1) {
+                                    } elseif ($i === $active_idx + 1 && !$is_cancelled) {
                                         $cls = 'wait'; $ico = 'ti-clock';
                                     } else {
                                         $cls = 'idle'; $ico = 'ti-circle';
@@ -340,6 +349,19 @@ if ($student_user_id) {
                                     <?php endif; ?>
                                 </div>
                                 <?php endforeach; ?>
+
+                                <?php if ($is_cancelled): ?>
+                                <div class="status-step">
+                                    <div class="step-icon" style="background:#fee2e2; color:#dc2626;">
+                                        <i class="ti ti-x"></i>
+                                    </div>
+                                    <div>
+                                        <div class="step-label text-danger">Enrolment Cancelled</div>
+                                        <div class="step-sub">This enrolment was cancelled by the administrator.</div>
+                                    </div>
+                                    <span class="badge bg-danger ms-auto align-self-center">Cancelled</span>
+                                </div>
+                                <?php endif; ?>
 
                             </div>
                         </div>

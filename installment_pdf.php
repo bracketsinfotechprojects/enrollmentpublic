@@ -48,7 +48,8 @@ $amount      = floatval($d['amount']);
 $gst         = floatval($d['gst_amount']);
 $total       = $amount + $gst;
 $is_paid     = ($d['status'] === 'paid');
-$course_lbl  = trim(($d['course_sname'] ?? '') . ($d['course_name'] ? ($d['course_sname'] ? ' - ' : '') . $d['course_name'] : ''));
+require_once __DIR__ . '/includes/course_label_helper.php';
+$course_lbl  = nca_course_label($d['course_sname'] ?? '', $d['course_name'] ?? '');
 
 $desc_parts = [];
 if (!empty($d['invoice_type']))  $desc_parts[] = $d['invoice_type'];
@@ -93,11 +94,6 @@ $pdf->MultiCell(95, 4.2,
     0, 'L');
 
 // ── Invoice number block (right) ──────────────────────────────────────────────
-$pdf->SetXY(115, 9);
-$pdf->SetFont('helvetica', '', 7);
-$pdf->SetTextColor(140, 168, 208);
-$pdf->Cell(80, 4.5, 'TAX INVOICE', 0, 1, 'R');
-
 $pdf->SetXY(115, 13.5);
 $pdf->SetFont('helvetica', 'B', 15);
 $pdf->SetTextColor(93, 232, 216);
@@ -163,7 +159,7 @@ $pdf->SetY($tY);
 
 // Column widths (total = 180mm)
 $cw = [8, 86, 14, 26, 20, 26];
-$ch = ['#', 'DESCRIPTION', 'QTY', 'UNIT PRICE', 'GST', 'AMOUNT'];
+$ch = ['#', 'DESCRIPTION', 'QTY', 'UNIT PRICE', 'TAX', 'AMOUNT'];
 $ca = ['C', 'L', 'C', 'R', 'R', 'R'];
 $rh = 7;
 
@@ -229,7 +225,7 @@ $pdf->SetTextColor(30, 45, 69);
 $pdf->Cell($rW, 7, '$' . number_format($amount, 2), 0, 1, 'R');
 
 $pdf->SetTextColor(107, 122, 149);
-$pdf->SetX(15); $pdf->Cell($lW, 7, 'GST (10%)', 0, 0, 'R');
+$pdf->SetX(15); $pdf->Cell($lW, 7, 'Tax (10%)', 0, 0, 'R');
 $pdf->SetTextColor(30, 45, 69);
 $pdf->Cell($rW, 7, '$' . number_format($gst, 2), 0, 1, 'R');
 
@@ -351,7 +347,7 @@ $pdf->SetXY(15, 292);
 $pdf->SetFont('helvetica', '', 5.5);
 $pdf->SetTextColor(150, 172, 208);
 $pdf->Cell(180, 3,
-    'This is a computer-generated tax invoice. No signature required.  \xC2\xB7  National College Australia  \xC2\xB7  RTO ID 91000  \xC2\xB7  ABN 78 097 149 598',
+    "This is a computer-generated receipt. No signature required.  \xC2\xB7  National College Australia  \xC2\xB7  RTO ID 91000  \xC2\xB7  ABN 78 097 149 598",
     0, 0, 'C');
 
 // ── Output ───────────────────────────────────────────────────────────────────

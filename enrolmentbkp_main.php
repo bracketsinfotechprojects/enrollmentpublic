@@ -92,7 +92,7 @@ if(@$_SESSION['user_type']!=''){
                                                         <?php 
                                                         while($coursesRes=mysqli_fetch_array($courses)){
                                                         ?>                                                            
-                                                            <option value="<?php echo $coursesRes['course_id']; ?>" <?php echo $queryRes['st_enrol_course']==$coursesRes['course_id'] ? 'selected' : ''; ?>><?php echo $coursesRes['course_sname'].'-'.$coursesRes['course_name']; ?></option>
+                                                            <option value="<?php echo $coursesRes['course_id']; ?>" <?php echo $queryRes['st_enrol_course']==$coursesRes['course_id'] ? 'selected' : ''; ?>><?php echo $coursesRes['course_name'] . '-' . $coursesRes['course_sname']; ?></option>
                                                             <?php } ?>
                                                         </select>    
                                                         <div class="error-feedback">

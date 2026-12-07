@@ -12,6 +12,10 @@ if($ut !== 1 && $ut !== 2){
 }
 /** View Enquiries: bulk + row delete — admins (user_type 1) only */
 $view_enq_can_delete = ($ut === 1);
+/** CSRF token for delete / Proceed to LLN AJAX posts (checked in includes/datacontrol.php) */
+if(empty($_SESSION['csrf_token'])){
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
 $courses_q = mysqli_query($connection, "SELECT course_id, course_sname, course_name FROM courses WHERE course_status!=1 ORDER BY course_sname");
 $sources = array('','Website form','Phone call','Walk-in','Email','WhatsApp','Facebook / Instagram ads','Agent / referral (legacy)');
 $staff_q = mysqli_query($connection, "SELECT user_id, user_name FROM users WHERE user_status!=1 ORDER BY user_name");
@@ -31,21 +35,34 @@ $staff_q = mysqli_query($connection, "SELECT user_id, user_name FROM users WHERE
         .table-enquiry-list thead th{ white-space: nowrap; }
         #enquiry_table tbody tr td.col-enq-select{ text-align: center; vertical-align: middle; }
         .enq-col-select{ width: 42px; }
+        /* Course: theme sets nowrap on every .table td — let long titles wrap inside this column only; row grows to fit */
+        #enquiry_table tbody tr td{ vertical-align: middle; }
+        #enquiry_table tbody tr td.col-enq-course{
+            white-space: normal;
+            overflow-wrap: break-word;
+            word-break: normal;
+            min-width: 220px;
+        }
+        #enquiry_table tbody tr td.col-enq-course .course-tooltip{
+            display: inline-block;
+            max-width: 100%;
+            overflow-wrap: break-word;
+        }
         /* Narrower Stage / Status — legend on hover via .course-tooltip (same as Course) */
         .table-enquiry-list:not(.enq-list-staff) thead th:nth-child(2),
         .table-enquiry-list:not(.enq-list-staff) tbody td:nth-child(2){
             max-width: 76px;
         }
-        .table-enquiry-list:not(.enq-list-staff) thead th:nth-child(8),
-        .table-enquiry-list:not(.enq-list-staff) tbody td:nth-child(8){
+        .table-enquiry-list:not(.enq-list-staff) thead th:nth-child(7),
+        .table-enquiry-list:not(.enq-list-staff) tbody td:nth-child(7){
             max-width: 132px;
         }
         .table-enquiry-list.enq-list-staff thead th:nth-child(1),
         .table-enquiry-list.enq-list-staff tbody td:nth-child(1){
             max-width: 76px;
         }
-        .table-enquiry-list.enq-list-staff thead th:nth-child(7),
-        .table-enquiry-list.enq-list-staff tbody td:nth-child(7){
+        .table-enquiry-list.enq-list-staff thead th:nth-child(6),
+        .table-enquiry-list.enq-list-staff tbody td:nth-child(6){
             max-width: 132px;
         }
         .table-enquiry-list .enq-stage-badge{
@@ -76,22 +93,38 @@ $staff_q = mysqli_query($connection, "SELECT user_id, user_name FROM users WHERE
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        /* Action column: icon-only View + Delete — equal square buttons */
-        .view-enq-actions .view-enq-btn{
+        /* Action column: single ⋮ menu button */
+        .view-enq-actions .view-enq-menu-btn{
             width: 2.125rem;
-            min-width: 2.125rem;
             height: 2.125rem;
-            min-height: 2.125rem;
             padding: 0;
-            box-sizing: border-box;
-            display: inline-flex !important;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
+            border-radius: 50%;
+            border-color: transparent;
+            background: transparent;
         }
-        .view-enq-actions .view-enq-btn i.ti{
-            font-size: 1.1rem;
+        .view-enq-actions .view-enq-menu-btn:hover,
+        .view-enq-actions .view-enq-menu-btn.show{
+            background: var(--bs-secondary-bg, #e9ecef);
+        }
+        .view-enq-actions .view-enq-menu-btn i.ti{
+            font-size: 1.2rem;
             line-height: 1;
         }
+        .view-enq-menu{
+            min-width: 11rem;
+            font-size: 0.875rem;
+            z-index: 1060;
+        }
+        .view-enq-menu .dropdown-item{
+            display: flex;
+            align-items: center;
+            padding: 0.45rem 1rem;
+        }
+        .view-enq-menu .dropdown-item i.ti{ font-size: 1rem; }
+        .view-enq-menu .dropdown-item:disabled{ opacity: .6; }
         .view-enq-filters .btn-toolbar-actions .btn.btn-sm{
             min-height: 31px;
         }
@@ -161,20 +194,6 @@ $staff_q = mysqli_query($connection, "SELECT user_id, user_name FROM users WHERE
         .btn-fup-outcome.btn-fup-provide-info{ background: #495057; border: 1px solid #fd7e14; }
         .btn-fup-outcome.btn-fup-lost{ background: #dc3545; }
 
-        /* Outcome column: col 3 when checkbox present, col 2 for staff (Stage is immediately left of Outcome) */
-        table.table-enquiry-list td:nth-child(3) .badge,
-        table.table-enquiry-list.enq-list-staff td:nth-child(2) .badge{
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            height: 25px;
-            width: 115px;
-            box-sizing: border-box;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            padding: 0 12px;
-        }
         /* Neat spacing for course list tooltip */
         .tooltip.course-tooltip-popover .tooltip-inner{
             text-align: left;
@@ -306,7 +325,7 @@ $staff_q = mysqli_query($connection, "SELECT user_id, user_name FROM users WHERE
                                 <label class="form-label small">Course</label>
                                 <select id="filter_course" class="form-select form-select-sm">
                                     <option value="0">All</option>
-                                    <?php while($c = mysqli_fetch_assoc($courses_q)){ echo '<option value="'.(int)$c['course_id'].'">'.htmlspecialchars($c['course_sname'].' - '.$c['course_name']).'</option>'; } ?>
+                                    <?php while($c = mysqli_fetch_assoc($courses_q)){ echo '<option value="'.(int)$c['course_id'].'">'.htmlspecialchars($c['course_name'] . '-' . $c['course_sname']).'</option>'; } ?>
                                 </select>
                             </div>
                             <div class="col-md-2">
@@ -383,13 +402,12 @@ $staff_q = mysqli_query($connection, "SELECT user_id, user_name FROM users WHERE
                                         <th class="enq-col-select"><input type="checkbox" id="enq_select_all" class="form-check-input" title="Select all on this page" aria-label="Select all on this page"></th>
                                         <?php } ?>
                                         <th class="enq-col-stage">Stage</th>
-                                        <th class="table-next-fup">Outcome</th>
                                         <th>Enquiry Date</th>
                                         <th>Name</th>
                                         <th>Mobile</th>
                                         <th>Course</th>
                                         <th class="enq-col-status">Status</th>
-                                        <th style="min-width:96px">Action</th>
+                                        <th style="width:64px">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody></tbody>
@@ -444,6 +462,7 @@ $staff_q = mysqli_query($connection, "SELECT user_id, user_name FROM users WHERE
 <script>
 $(function(){
     var VIEW_ENQ_CAN_DELETE = <?php echo !empty($view_enq_can_delete) ? 'true' : 'false'; ?>;
+    var VIEW_ENQ_CSRF = <?php echo json_encode($_SESSION['csrf_token']); ?>;
     var viewEnqCurrentAppointmentId = null;
     var enquiryTable = null;
 
@@ -573,20 +592,18 @@ $(function(){
         columns: VIEW_ENQ_CAN_DELETE ? [
             { data: 0, className: 'col-enq-select', render: function(x){ return x; } },
             { data: 1, render: function(x){ return x; } },
-            { data: 2, render: function(x){ return x; } },
             { data: 3, render: function(x){ return x; } },
             { data: 4, render: function(x){ return x; } },
             { data: 5, render: function(x){ return x; } },
-            { data: 6, render: function(x){ return x; } },
+            { data: 6, className: 'col-enq-course', render: function(x){ return x; } },
             { data: 7, render: function(x){ return x; } },
             { data: 8, render: function(x){ return x; } }
         ] : [
             { data: 0, render: function(x){ return x; } },
-            { data: 1, render: function(x){ return x; } },
             { data: 2, render: function(x){ return x; } },
             { data: 3, render: function(x){ return x; } },
             { data: 4, render: function(x){ return x; } },
-            { data: 5, render: function(x){ return x; } },
+            { data: 5, className: 'col-enq-course', render: function(x){ return x; } },
             { data: 6, render: function(x){ return x; } },
             { data: 7, render: function(x){ return x; } }
         ],
@@ -638,7 +655,8 @@ $(function(){
                 eq_id: stId,
                 tableName: 'student_enquiry',
                 colPrefix: 'st',
-                note: result.value
+                note: result.value,
+                csrf_token: VIEW_ENQ_CSRF
             }, function(data){
                 if(String(data).trim() === '1'){
                     $('#toast-text').html('Enquiry deleted');
@@ -657,6 +675,55 @@ $(function(){
         e.preventDefault();
         if(!VIEW_ENQ_CAN_DELETE) return;
         viewEnqDeleteSingle($(this).data('st-id'));
+    });
+
+    // Process to Enrolment — one click: unlocks the student panel and enrolment form
+    // (step-by-step version, formName 'enquiry_process_to_enrolment', is kept in datacontrol.php but not used here)
+    $(document).on('click', '.btn-enq-enrol', function(e){
+        e.preventDefault();
+        var stId = $(this).data('st-id');
+        if(!stId) return;
+        var $btn = $(this);
+        var run = function(){
+            $btn.prop('disabled', true);
+            $.post('includes/datacontrol', {
+                formName: 'enquiry_direct_enrolment',
+                st_id: stId,
+                csrf_token: VIEW_ENQ_CSRF
+            }, function(res){
+                var j = typeof res === 'string' ? (function(){ try { return JSON.parse(res); } catch(err){ return {}; } })() : res;
+                if(j && j.status === 'success'){
+                    $('#toast-text').html(j.message || 'Processed to enrolment');
+                    if(document.getElementById('borderedToast1Btn')) $('#borderedToast1Btn').trigger('click');
+                    reloadEnquiryTable(false);
+                    loadDashboard();
+                } else {
+                    $btn.prop('disabled', false);
+                    var msg = (j && j.message) || 'Cannot process to enrolment';
+                    if(typeof Swal !== 'undefined'){
+                        Swal.fire({ icon: 'info', title: 'Cannot process to enrolment', text: msg });
+                    } else {
+                        alert(msg);
+                    }
+                }
+            }).fail(function(){
+                $btn.prop('disabled', false);
+                $('#toast-text2').html('Server error. Please try again.');
+                if(document.getElementById('borderedToast2Btn')) $('#borderedToast2Btn').trigger('click');
+            });
+        };
+        if(typeof Swal !== 'undefined'){
+            Swal.fire({
+                icon: 'question',
+                title: 'Process to Enrolment?',
+                text: 'This unlocks the student panel (Enrolment Status, Enrolment Form, My Queries) and emails the student to complete their enrolment form.',
+                showCancelButton: true,
+                confirmButtonText: 'Process',
+                cancelButtonText: 'Cancel'
+            }).then(function(result){ if(result.isConfirmed) run(); });
+        } else if(confirm('Process this student to enrolment and unlock their enrolment form?')){
+            run();
+        }
     });
 
     $(document).on('click', '.btn-enq-lln', function(e){
@@ -689,17 +756,17 @@ $(function(){
     function processToLLN(stId, $btn){
         $.post('includes/datacontrol', {
             formName: 'process_to_lln',
-            st_id: stId
+            st_id: stId,
+            csrf_token: VIEW_ENQ_CSRF
         }, function(res){
             var result = String(res).trim();
             if(result === '1'){
                 $('#toast-text').html('Enquiry sent to LLN successfully');
                 if(document.getElementById('borderedToast1Btn')) $('#borderedToast1Btn').trigger('click');
-                // Immediately disable and rename the button
+                // Immediately disable the menu item until the table reloads
                 if($btn){
-                    $btn.removeClass('btn-outline-secondary btn-enq-lln')
-                        .addClass('btn-primary')
-                        .text('Proceed to LLN')
+                    $btn.removeClass('btn-enq-lln')
+                        .html('<i class="ti ti-circle-check me-2"></i>LLN already processed')
                         .prop('disabled', true)
                         .removeAttr('data-st-id');
                 }
@@ -761,7 +828,8 @@ $(function(){
             $.post('includes/datacontrol', {
                 formName: 'bulk_delete_enquiry',
                 ids: JSON.stringify(ids),
-                note: result.value
+                note: result.value,
+                csrf_token: VIEW_ENQ_CSRF
             }, function(res){
                 var j = typeof res === 'string' ? (function(){ try { return JSON.parse(res); } catch(e){ return {}; } })() : res;
                 if(j && j.ok){

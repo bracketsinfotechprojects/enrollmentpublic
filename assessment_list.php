@@ -108,16 +108,18 @@ function fmt_duration(int $min): string {
         .badge-active   .badge-dot { background:#10b981; }
         .badge-inactive .badge-dot { background:#5a8888; }
 
-        .action-btns { display:flex; gap:6px; justify-content:flex-end; }
-        .action-btn {
-            width:34px; height:34px; border-radius:7px; border:1px solid #b8dcdc;
-            background:#f0fafa; color:#2C7878; display:inline-flex;
-            align-items:center; justify-content:center; cursor:pointer;
-            text-decoration:none; transition:background .12s, color .12s; font-size:.85rem;
+        /* Action column: single ⋮ menu button (same as Enrolment List) */
+        .assess-actions .assess-menu-btn {
+            width:2.125rem; height:2.125rem; padding:0;
+            display:inline-flex; align-items:center; justify-content:center;
+            border-radius:50%; border-color:transparent; background:transparent;
         }
-        .action-btn:hover { background:#d4eeee; color:#0d2e2e; }
-        .action-btn.delete { border-color:#fca5a5; background:#fee2e2; color:#b91c1c; }
-        .action-btn.delete:hover { background:#fca5a5; color:#7f1d1d; }
+        .assess-actions .assess-menu-btn:hover,
+        .assess-actions .assess-menu-btn.show { background:var(--bs-secondary-bg, #e9ecef); }
+        .assess-actions .assess-menu-btn i.ti { font-size:1.2rem; line-height:1; }
+        .assess-menu { min-width:11rem; font-size:.875rem; z-index:1060; }
+        .assess-menu .dropdown-item { display:flex; align-items:center; padding:.45rem 1rem; }
+        .assess-menu .dropdown-item i.ti { font-size:1rem; }
 
         .empty-row td { text-align:center; color:#8abcbc; padding:48px 16px !important; font-size:.9rem; }
         .meta-val { color:#2C7878; }
@@ -186,7 +188,7 @@ function fmt_duration(int $min): string {
                                 <th>Duration</th>
                                 <th>Status</th>
                                 <th>Created</th>
-                                <th style="text-align:right;">Actions</th>
+                                <th style="text-align:center;width:64px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -226,33 +228,24 @@ function fmt_duration(int $min): string {
                                 <td class="meta-val" style="font-size:.8rem;">
                                     <?php echo date('d M Y', strtotime($a['created_date'])); ?>
                                 </td>
-                                <td>
-                                    <div class="action-btns">
-                                        <a href="assessment_edit.php?id=<?php echo intval($a['assessment_id']); ?>"
-                                           class="action-btn" title="Edit">
-                                            <i class="ti ti-pencil"></i>
-                                        </a>
-                                        <a href="add_question.php?id=<?php echo intval($a['assessment_id']); ?>"
-                                           class="action-btn" title="Add Question" style="width:auto;padding:0 10px;gap:5px;font-size:.78rem;font-weight:600;">
-                                            <i class="ti ti-circle-plus"></i> Question
-                                        </a>
-                                        <?php if(intval($a['status']) === 0): ?>
-                                        <button class="action-btn" title="Set Active"
-                                                style="width:auto;padding:0 10px;gap:5px;font-size:.78rem;font-weight:600;background:#e8f6f6;border-color:#3A9898;color:#1a5050;"
-                                                onclick="activateAssessment(<?php echo intval($a['assessment_id']); ?>, '<?php echo htmlspecialchars(addslashes($a['assessment_name'])); ?>')">
-                                            <i class="ti ti-bolt"></i> Activate
-                                        </button>
-                                        <?php endif; ?>
-                                        <?php if(intval($a['status']) === 1): ?>
-                                        <a href="assign_student.php?id=<?php echo intval($a['assessment_id']); ?>"
-                                           class="action-btn" title="Assign" style="width:auto;padding:0 10px;gap:5px;font-size:.78rem;font-weight:600;background:#d1fae5;border-color:#6ee7b7;color:#065f46;">
-                                            <i class="ti ti-user-plus"></i> Assign
-                                        </a>
-                                        <?php endif; ?>
-                                        <button class="action-btn delete" title="Delete"
-                                                onclick="deleteAssessment(<?php echo intval($a['assessment_id']); ?>, '<?php echo htmlspecialchars(addslashes($a['assessment_name'])); ?>')">
-                                            <i class="ti ti-trash"></i>
-                                        </button>
+                                <td style="text-align:center;">
+                                    <!-- Action column: single ⋮ menu (same as Enrolment List). Fixed popper strategy so the menu is not clipped by .forms-card -->
+                                    <div class="dropdown assess-actions">
+                                        <button type="button" class="btn btn-sm btn-light assess-menu-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions" aria-label="Actions for assessment <?php echo intval($a['assessment_id']); ?>"><i class="ti ti-dots-vertical"></i></button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm assess-menu">
+                                            <li><a class="dropdown-item" href="assessment_edit.php?id=<?php echo intval($a['assessment_id']); ?>"><i class="ti ti-pencil me-2"></i>Edit</a></li>
+                                            <li><a class="dropdown-item" href="add_question.php?id=<?php echo intval($a['assessment_id']); ?>"><i class="ti ti-circle-plus me-2"></i>Add Question</a></li>
+                                            <?php if(intval($a['status']) === 0): ?>
+                                            <li><button type="button" class="dropdown-item"
+                                                onclick="activateAssessment(<?php echo intval($a['assessment_id']); ?>, '<?php echo htmlspecialchars(addslashes($a['assessment_name'])); ?>')"><i class="ti ti-bolt me-2"></i>Activate</button></li>
+                                            <?php endif; ?>
+                                            <?php if(intval($a['status']) === 1): ?>
+                                            <li><a class="dropdown-item" href="assign_student.php?id=<?php echo intval($a['assessment_id']); ?>"><i class="ti ti-user-plus me-2"></i>Assign</a></li>
+                                            <?php endif; ?>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><button type="button" class="dropdown-item text-danger"
+                                                onclick="deleteAssessment(<?php echo intval($a['assessment_id']); ?>, '<?php echo htmlspecialchars(addslashes($a['assessment_name'])); ?>')"><i class="ti ti-trash me-2"></i>Delete</button></li>
+                                        </ul>
                                     </div>
                                 </td>
                             </tr>

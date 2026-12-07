@@ -65,7 +65,7 @@ if(!empty($enquiry['st_course'])){
     $ids = json_decode($enquiry['st_course']);
     if(is_array($ids)) foreach($ids as $id){
         $c = mysqli_fetch_array(mysqli_query($connection, "SELECT course_sname, course_name FROM courses WHERE course_status!=1 AND course_id=".(int)$id));
-        if($c) $courseNames[] = ($c['course_sname']??'').' - '.($c['course_name']??'');
+        if($c) $courseNames[] = ($c['course_name']??'') . '-' . ($c['course_sname']??'');
     }
 }
 $course_type = array('','Need exemption','Regular','Regular - Group','Short courses','Short course - Group');

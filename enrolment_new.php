@@ -300,7 +300,7 @@ $Enquiries = mysqli_query($connection, "SELECT st_enquiry_id FROM student_enquir
                                 <label class="form-label">Choose A Qualification <span class="text-danger">*</span></label>
                                 <select name="courses" id="courses" class="form-control selectpicker" data-live-search="true" title="-- Select course(s) --" multiple>
                                     <?php while($c = mysqli_fetch_array($courses)): ?>
-                                    <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($c['course_sname'].' - '.$c['course_name']); ?></option>
+                                    <option value="<?php echo (int)$c['course_id']; ?>"><?php echo htmlspecialchars($c['course_name'] . '-' . $c['course_sname']); ?></option>
                                     <?php endwhile; ?>
                                 </select>
                             </div>

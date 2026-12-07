@@ -27,7 +27,7 @@ if (!empty($courses_arr)) {
     $in  = implode(',', array_map('intval', $courses_arr));
     $cr  = mysqli_query($connection, "SELECT course_sname, course_name FROM courses WHERE course_id IN ($in)");
     $names = [];
-    while ($c = mysqli_fetch_assoc($cr)) $names[] = $c['course_sname'] . ' – ' . $c['course_name'];
+    while ($c = mysqli_fetch_assoc($cr)) $names[] = $c['course_name'] . '-' . $c['course_sname'];
     $courses_display = implode(', ', $names);
 }
 $r['courses_display'] = $courses_display;

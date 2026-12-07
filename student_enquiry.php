@@ -262,13 +262,7 @@ if(isset($_GET['view']) && $_GET['view']=='list'){
         exit;
     }
 
-    $script_web_dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
-    if ($script_web_dir === '/' || $script_web_dir === '.') {
-        $script_web_dir = '';
-    } else {
-        $script_web_dir = rtrim($script_web_dir, '/');
-    }
-    $student_login_page_url = ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $script_web_dir . '/student_login.php';
+    $student_login_page_url = APP_URL . '/student_login.php';
     
             $courses=mysqli_query($connection,"SELECT * from courses where course_status!=1");
         $visaStatus=mysqli_query($connection,"SELECT * from visa_statuses where visa_state_status!=1");
@@ -777,8 +771,8 @@ if(isset($_GET['view']) && $_GET['view']=='list'){
                                                 } else {
                                                     $checked = '';
                                                 }
-                                                echo '<div class="form-check"><input type="checkbox" class="courses_check form-check-input" id="course_check_' . $counts . '" ' . $checked . ' value="' . $counts . '">';
-                                                echo '<label for="course_check_' . $counts . '">' . $coursesRes['course_sname'] . '-' . $coursesRes['course_name'] . '</label></div>';
+                                                echo '<div class="form-check"><input type="radio" name="course_interested" class="courses_check form-check-input" id="course_check_' . $counts . '" ' . $checked . ' value="' . $counts . '">';
+                                                echo '<label for="course_check_' . $counts . '">' . $coursesRes['course_name'] . '-' . $coursesRes['course_sname'] . '</label></div>';
                                                 $counts++;
                                             }
                                             ?>
@@ -2010,7 +2004,7 @@ if(isset($_GET['view']) && $_GET['view']=='list'){
                 var enquiryFor=$('#enquiry_for').val()==0 ? '' : $('#enquiry_for').val();
                 var courseType=$('#course_type').val();
                 var courses=[];
-                $('.courses_check:checkbox:checked').each(function(){ courses.push(this.value); });
+                $('.courses_check:checked').each(function(){ courses.push(this.value); });
                 var payment=$('#payment_fee').val().trim();
                 var memberName=$('#member_name').val().trim();
                 var visaStatus=$('#visa_condition').val();

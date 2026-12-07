@@ -192,6 +192,7 @@ if(isset($_SESSION['user_type'])){
                                     <div class="card">
                                         <div class="card-body">
                                             <h5 class="card-title">Enquiry Records</h5>
+                                           
                                             <div>
                                                 <ul class="list-unstyled">
                                                     <li class="py-3">

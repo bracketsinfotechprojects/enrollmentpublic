@@ -41,15 +41,39 @@ if($assessment_id > 0){
 
 $filter_status = isset($_GET['status']) ? $_GET['status'] : '';
 if($filter_status !== ''){
-    $where_clause .= " AND s.status = '$filter_status'";
+    $where_clause .= " AND s.status = ?";
+    $params[] = $filter_status;
+    $param_types .= 's';
 }
+
+$date_from   = isset($_GET['date_from']) ? trim($_GET['date_from']) : '';
+$date_to     = isset($_GET['date_to'])   ? trim($_GET['date_to'])   : '';
+$date_single = isset($_GET['date'])      ? trim($_GET['date'])      : '';
+
+if($date_single !== '' && $date_from === '' && $date_to === ''){
+    $where_clause .= " AND DATE(s.submitted_at) = ?";
+    $params[] = $date_single;
+    $param_types .= 's';
+} else {
+    if($date_from !== ''){
+        $where_clause .= " AND DATE(s.submitted_at) >= ?";
+        $params[] = $date_from;
+        $param_types .= 's';
+    }
+    if($date_to !== ''){
+        $where_clause .= " AND DATE(s.submitted_at) <= ?";
+        $params[] = $date_to;
+        $param_types .= 's';
+    }
+}
+$has_date_filters = ($date_from !== '' || $date_to !== '' || $date_single !== '');
 
 $search_query = isset($_GET['search']) ? trim($_GET['search']) : '';
 if($search_query !== ''){
     $search_like = "%$search_query%";
     $where_clause .= " AND (se.st_name LIKE ? OR se.st_surname LIKE ? OR se.st_email LIKE ? OR cd.st_enquiry_id LIKE ?)";
-    $params = array_fill(0, 4, $search_like);
-    $param_types = str_repeat('s', 4);
+    $params = array_merge($params, array_fill(0, 4, $search_like));
+    $param_types .= str_repeat('s', 4);
 }
 
 $submissions = array();
@@ -133,6 +157,7 @@ function getStatusBadge($status){
         case 0: return ['<span class="badge bg-info">In Progress</span>', 'status-inprogress'];
         case 1: return ['<span class="badge bg-warning text-dark">Submitted</span>', 'status-submitted'];
         case 2: return ['<span class="badge bg-success">Graded</span>', 'status-graded'];
+        case 3: return ['<span class="badge bg-danger">Not Passed</span>', 'status-notpassed'];
         default: return ['<span class="badge bg-secondary">Unknown</span>', ''];
     }
 }
@@ -161,6 +186,7 @@ function getPercentageClass($perc){
             .status-submitted { border-left-color: #ffc107; }
             .status-graded { border-left-color: #198754; }
             .status-inprogress { border-left-color: #0dcaf0; }
+            .status-notpassed { border-left-color: #dc3545; }
             .percentage-circle { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; }
             .bg-excellent { background-color: #198754; color: white; }
             .bg-good { background-color: #0dcaf0; color: #000; }
@@ -171,6 +197,15 @@ function getPercentageClass($perc){
             .mark-cell { font-weight: bold; font-size: 1.1em; }
             .mark-pass { color: #198754; }
             .mark-fail { color: #dc3545; }
+            /* Action column: single ⋮ menu button (same as Enrolment List) */
+            .result-actions .result-menu-btn { width: 2.125rem; height: 2.125rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border-color: transparent; background: transparent; }
+            .result-actions .result-menu-btn:hover,
+            .result-actions .result-menu-btn.show { background: var(--bs-secondary-bg, #e9ecef); }
+            .result-actions .result-menu-btn i.ti { font-size: 1.2rem; line-height: 1; }
+            .result-menu { min-width: 11rem; font-size: 0.875rem; z-index: 1060; }
+            .result-menu .dropdown-item { display: flex; align-items: center; padding: 0.45rem 1rem; }
+            .result-menu .dropdown-item i.ti { font-size: 1rem; }
+            .result-menu .dropdown-item:disabled { opacity: .6; }
         </style>
     </head>
 
@@ -238,20 +273,36 @@ function getPercentageClass($perc){
                                         <option value="0" <?php echo $filter_status === '0' ? 'selected' : ''; ?>>In Progress</option>
                                         <option value="1" <?php echo $filter_status === '1' ? 'selected' : ''; ?>>Submitted</option>
                                         <option value="2" <?php echo $filter_status === '2' ? 'selected' : ''; ?>>Graded</option>
+                                        <option value="3" <?php echo $filter_status === '3' ? 'selected' : ''; ?>>Not Passed</option>
                                     </select>
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Date</label>
+                                    <input type="date" name="date" class="form-control" value="<?php echo htmlspecialchars($date_single); ?>" title="Filter by exact submitted date">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Date From</label>
+                                    <input type="date" name="date_from" class="form-control" value="<?php echo htmlspecialchars($date_from); ?>">
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label">Date To</label>
+                                    <input type="date" name="date_to" class="form-control" value="<?php echo htmlspecialchars($date_to); ?>">
                                 </div>
                                 <div class="col-md-3">
                                     <button type="submit" class="btn btn-primary">
                                         <i class="ti ti-search me-1"></i>Filter
                                     </button>
-                                    <?php if($assessment_id || $filter_status !== '' || $search_query !== ''): ?>
+                                    <?php if($assessment_id || $filter_status !== '' || $search_query !== '' || $has_date_filters): ?>
                                     <a href="assessment_result.php" class="btn btn-outline-secondary">
                                         <i class="ti ti-x me-1"></i>Clear
                                     </a>
                                     <?php endif; ?>
+                                    <button type="submit" formaction="assessment_export_excel.php" formmethod="GET" class="btn btn-outline-success">
+                                        <i class="ti ti-file-spreadsheet me-1"></i>Export Excel
+                                    </button>
                                     <?php if($assessment): ?>
-                                    <a href="assessment_result.php?id=<?php echo $assessment_id; ?>&export=1" class="btn btn-outline-success">
-                                        <i class="ti ti-download me-1"></i>Export
+                                    <a href="assign_student.php?id=<?php echo $assessment_id; ?>" class="btn btn-outline-warning">
+                                        <i class="ti ti-refresh me-1"></i>Reassign Assessment
                                     </a>
                                     <?php endif; ?>
                                 </div>
@@ -323,6 +374,29 @@ function getPercentageClass($perc){
                             </div>
                         </div>
 
+                        <!-- Bulk Actions Toolbar -->
+                        <div class="row mb-2" id="bulkActionsBar" style="display:none;">
+                            <div class="col-12">
+                                <div class="alert alert-warning d-flex align-items-center justify-content-between py-2 mb-0">
+                                    <div>
+                                        <i class="ti ti-checkbox me-1"></i>
+                                        <span id="bulkSelectedCount">0</span> selected
+                                    </div>
+                                    <div>
+                                        <button type="button" class="btn btn-sm btn-success" id="bulkPassBtn">
+                                            <i class="ti ti-check me-1"></i>Passed & Proceed to Enrolment
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-warning ms-1" id="bulkReassignBtn">
+                                            <i class="ti ti-refresh me-1"></i>Reassign Selected
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary ms-1" id="bulkClearBtn">
+                                            <i class="ti ti-x me-1"></i>Clear Selection
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Results Table -->
                         <div class="row">
                             <div class="col-12">
@@ -332,6 +406,9 @@ function getPercentageClass($perc){
                                             <table class="table table-hover table-striped">
                                                 <thead>
                                                     <tr>
+                                                        <th style="width:40px;">
+                                                            <input type="checkbox" id="selectAllResults" class="form-check-input">
+                                                        </th>
                                                         <?php if(!$assessment): ?>
                                                         <th>Assessment</th>
                                                         <?php endif; ?>
@@ -346,21 +423,39 @@ function getPercentageClass($perc){
                                                         <th class="text-center">Passing</th>
                                                         <th class="text-center">Obtained</th>
                                                         <!-- <th class="text-center">Submitted</th> -->
-                                                        <th class="text-center">Actions</th>
+                                                        <th class="text-center" style="width:64px">Actions</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    <?php foreach($submissions as $sub): 
+                                                    <?php foreach($submissions as $sub):
                                                         $perc = floatval($sub['percentage']);
                                                         $percClass = getPercentageClass($perc);
                                                         list($statusBadge, $rowClass) = getStatusBadge(intval($sub['submission_status']));
-                                                        
+                                                      
                                                          $studentName = trim(($sub['st_given_name'] ?? '') . ' ' . ($sub['st_surname'] ?? '')) ?: 'N/A';
                                                          $studentEmail = $sub['st_email'] ?: 'N/A';
                                                          $studentId = $sub['st_unique_id'] ?: 'N/A';
                                                          $submittedAt = !empty($sub['submitted_at']) ? date('d/m/Y h:i A', strtotime($sub['submitted_at'])) : 'N/A';
+                                                         $passStatusChk  = $sub['passing_status'] ?? '';
+                                                         $obtainedChk    = intval($sub['obtained_marks']);
+                                                         $passingChk     = intval($sub['passing_marks']);
+                                                         $attemptCountChk = intval($sub['assessment_count']);
+                                                         $subStatusChk   = intval($sub['submission_status']);
+                                                         $canReassign = ($passStatusChk !== 'manual_pass') && ($obtainedChk < $passingChk) && ($attemptCountChk < 3);
+                                                         $canPass = ($passStatusChk !== 'manual_pass') && ($obtainedChk >= $passingChk) && ($subStatusChk !== 2);
+                                                         $canBulkAct = $canReassign || $canPass;
                                                     ?>
                                                     <tr class="<?php echo $rowClass; ?>">
+                                                        <td>
+                                                            <input type="checkbox" class="form-check-input result-select"
+                                                                value="<?php echo $sub['submission_id']; ?>"
+                                                                data-assessment-id="<?php echo $sub['assessment_id']; ?>"
+                                                                data-student-enrol-id="<?php echo $sub['student_enrol_id']; ?>"
+                                                                data-student-name="<?php echo htmlspecialchars($studentName); ?>"
+                                                                data-can-reassign="<?php echo $canReassign ? '1' : '0'; ?>"
+                                                                data-can-pass="<?php echo $canPass ? '1' : '0'; ?>"
+                                                                <?php echo $canBulkAct ? '' : 'disabled title="No bulk actions available for this row"'; ?>>
+                                                        </td>
                                                         <?php if(!$assessment): ?>
                                                         <td>
                                                             <strong><?php echo htmlspecialchars($sub['assessment_name']); ?></strong>
@@ -386,57 +481,34 @@ function getPercentageClass($perc){
                                                         </td>
                                                         <!-- <td class="text-center"><small><?//php echo $submittedAt; ?></small></td> -->
                                                         <td class="text-center">
-                                                            <a href="view_result_details.php?submission_id=<?php echo $sub['submission_id']; ?>&assessment_id=<?php echo $sub['assessment_id']; ?>"
-                                                               class="btn btn-sm btn-outline-primary" title="View Details">
-                                                                <i class="ti ti-eye"></i>
-                                                            </a>
                                                             <?php
                                                                 $passStatus  = $sub['passing_status'] ?? '';
                                                                 $obtained    = intval($sub['obtained_marks']);
                                                                 $passing     = intval($sub['passing_marks']);
                                                                 $attemptCount = intval($sub['assessment_count']);
                                                                 $subStatus   = intval($sub['submission_status']);
+                                                                $actArgs     = intval($sub['submission_id']) . ', ' . intval($sub['assessment_id']) . ', ' . intval($sub['student_enrol_id']);
                                                             ?>
-                                                            <?php if($passStatus === 'manual_pass'): ?>
-                                                            <button type="button"
-                                                                class="btn btn-sm btn-secondary ms-1 disabled"
-                                                                title="Manually Passed">
-                                                                <i class="ti ti-award me-1"></i>Manually Passed
-                                                            </button>
-                                                            <?php elseif($obtained >= $passing): ?>
-                                                            <?php if($subStatus === 2): ?>
-                                                            <button type="button"
-                                                                class="btn btn-sm btn-success ms-1"
-                                                                title="Passed & Proceed to Enrolment"
-                                                                disabled>
-                                                                <i class="ti ti-check me-1"></i>Passed & Proceed to Enrolment
-                                                            </button>
-                                                            <?php else: ?>
-                                                            <button type="button"
-                                                                class="btn btn-sm btn-success ms-1"
-                                                                title="Pass & Process to Enrolment"
-                                                                disabled>
-                                                                <i class="ti ti-check me-1"></i>Pass & Process to Enrolment
-                                                            </button>
-                                                            <?php endif; ?>
-                                                            <?php elseif($attemptCount < 3): ?>
-                                                            <button type="button"
-                                                                class="btn btn-sm btn-warning ms-1"
-                                                                title="Reassign"
-                                                                onclick="handleAction('reassign', <?php echo $sub['submission_id']; ?>, <?php echo $sub['assessment_id']; ?>, <?php echo $sub['student_enrol_id']; ?>)">
-                                                                <i class="ti ti-refresh me-1"></i>Reassign
-                                                            </button>
-                                                            <?php else: ?>
-                                                            <button type="button"
-                                                                class="btn btn-sm btn-danger ms-1"
-                                                                title="Manual Pass"
-                                                                onclick="handleAction('manual_pass', <?php echo $sub['submission_id']; ?>, <?php echo $sub['assessment_id']; ?>, <?php echo $sub['student_enrol_id']; ?>)">
-                                                                <i class="ti ti-award me-1"></i>Manual Pass
-                                                            </button>
-                                                            <?php endif; ?>
-                                                            
-
-
+                                                            <!-- Action column: single ⋮ menu (same as Enrolment List). Fixed popper strategy so the menu is not clipped by .table-responsive -->
+                                                            <div class="dropdown result-actions">
+                                                                <button type="button" class="btn btn-sm btn-light result-menu-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Actions" aria-label="Actions for submission <?php echo intval($sub['submission_id']); ?>"><i class="ti ti-dots-vertical"></i></button>
+                                                                <ul class="dropdown-menu dropdown-menu-end shadow-sm result-menu">
+                                                                    <li><a class="dropdown-item" href="view_result_details.php?submission_id=<?php echo intval($sub['submission_id']); ?>&amp;assessment_id=<?php echo intval($sub['assessment_id']); ?>"><i class="ti ti-eye me-2"></i>View Details</a></li>
+                                                                    <?php if($passStatus === 'manual_pass'): ?>
+                                                                    <li><button type="button" class="dropdown-item" disabled><i class="ti ti-award me-2"></i>Manually Passed</button></li>
+                                                                    <?php elseif($obtained >= $passing): ?>
+                                                                    <?php if($subStatus === 2): ?>
+                                                                    <li><button type="button" class="dropdown-item" disabled><i class="ti ti-circle-check me-2"></i>Passed &amp; Proceed to Enrolment</button></li>
+                                                                    <?php else: ?>
+                                                                    <li><button type="button" class="dropdown-item text-success" onclick="handleAction('pass', <?php echo $actArgs; ?>)"><i class="ti ti-check me-2"></i>Pass &amp; Process to Enrolment</button></li>
+                                                                    <?php endif; ?>
+                                                                    <?php elseif($attemptCount < 3): ?>
+                                                                    <li><button type="button" class="dropdown-item" onclick="handleAction('reassign', <?php echo $actArgs; ?>)"><i class="ti ti-refresh me-2"></i>Reassign</button></li>
+                                                                    <?php else: ?>
+                                                                    <li><button type="button" class="dropdown-item" onclick="handleAction('manual_pass', <?php echo $actArgs; ?>)"><i class="ti ti-award me-2"></i>Manual Pass</button></li>
+                                                                    <?php endif; ?>
+                                                                </ul>
+                                                            </div>
                                                         </td>
                                                     </tr>
                                                     <?php endforeach; ?>
@@ -521,7 +593,11 @@ function getPercentageClass($perc){
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        <p class="text-muted mb-3">Provide feedback explaining why the assessment is being reassigned. This will be recorded against the assignment.</p>
+                        <p class="text-muted mb-2" id="reassign_intro">Provide feedback explaining why the assessment is being reassigned. This will be recorded against the assignment.</p>
+                        <div class="mb-3" id="reassign_bulk_list_wrap" style="display:none;">
+                            <label class="form-label fw-semibold">Students (<span id="reassign_bulk_count">0</span>)</label>
+                            <ul class="list-group" id="reassign_bulk_list" style="max-height:150px; overflow-y:auto;"></ul>
+                        </div>
                         <div class="mb-3">
                             <label class="form-label fw-semibold">Feedback to Student <span class="text-danger">*</span></label>
                             <textarea class="form-control" id="reassign_feedback" rows="4"
@@ -574,10 +650,14 @@ function getPercentageClass($perc){
         <script>
         var _reassign = {};
         var _manualPass = {};
+        var _reassignBulkItems = null;
 
         function handleAction(action, submissionId, assessmentId, studentEnrolId) {
             if (action === 'reassign') {
+                _reassignBulkItems = null;
                 _reassign = { submissionId: submissionId, assessmentId: assessmentId, studentEnrolId: studentEnrolId };
+                $('#reassign_bulk_list_wrap').hide();
+                $('#reassign_intro').text('Provide feedback explaining why the assessment is being reassigned. This will be recorded against the assignment.');
                 $('#reassign_feedback').val('').removeClass('is-invalid');
                 $('#reassign_feedback_err').hide();
                 $('#reassign_status').html('');
@@ -670,16 +750,27 @@ function getPercentageClass($perc){
             $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Reassigning…');
             $('#reassign_status').html('');
 
-            $.ajax({
-                url: 'includes/datacontrol.php',
-                method: 'POST',
-                data: {
+            var postData;
+            if (_reassignBulkItems && _reassignBulkItems.length) {
+                postData = {
+                    action: 'assessment_bulk_reassign',
+                    items: JSON.stringify(_reassignBulkItems),
+                    feedback: feedback
+                };
+            } else {
+                postData = {
                     action: 'assessment_reassign',
                     submission_id: _reassign.submissionId,
                     assessment_id: _reassign.assessmentId,
                     student_enrol_id: _reassign.studentEnrolId,
                     feedback: feedback
-                },
+                };
+            }
+
+            $.ajax({
+                url: 'includes/datacontrol.php',
+                method: 'POST',
+                data: postData,
                 dataType: 'json',
                 success: function(res) {
                     if (res.status === 'success') {
@@ -693,6 +784,117 @@ function getPercentageClass($perc){
                 error: function() {
                     $('#reassign_status').html('<div class="alert alert-danger py-2 mb-0">Server error. Please try again.</div>');
                     $btn.prop('disabled', false).html('<i class="ti ti-refresh me-1"></i>Reassign');
+                }
+            });
+        });
+
+        // Select all / individual row selection
+        function updateBulkBar(){
+            var checked = $('.result-select:checked');
+            var count = checked.length;
+            $('#bulkSelectedCount').text(count);
+            $('#bulkActionsBar').toggle(count > 0);
+        }
+
+        $('#selectAllResults').on('change', function(){
+            $('.result-select:not(:disabled)').prop('checked', $(this).prop('checked'));
+            updateBulkBar();
+        });
+        $(document).on('change', '.result-select', function(){
+            var total   = $('.result-select:not(:disabled)').length;
+            var checked = $('.result-select:not(:disabled):checked').length;
+            $('#selectAllResults').prop('checked', total > 0 && total === checked);
+            updateBulkBar();
+        });
+
+        $('#bulkClearBtn').on('click', function(){
+            $('.result-select').prop('checked', false);
+            $('#selectAllResults').prop('checked', false);
+            updateBulkBar();
+        });
+
+        $('#bulkReassignBtn').on('click', function(){
+            var items = [];
+            var names = [];
+            var skipped = 0;
+            $('.result-select:checked').each(function(){
+                var $cb = $(this);
+                if ($cb.data('can-reassign') != 1) { skipped++; return; }
+                items.push({
+                    submission_id: parseInt($cb.val(), 10),
+                    assessment_id: parseInt($cb.data('assessment-id'), 10),
+                    student_enrol_id: parseInt($cb.data('student-enrol-id'), 10)
+                });
+                names.push($cb.data('student-name') || 'N/A');
+            });
+            if (!items.length) {
+                alert('None of the selected students are eligible for reassignment.');
+                return;
+            }
+            if (skipped > 0 && !confirm(items.length + ' student(s) are eligible for reassignment. ' + skipped + ' selected student(s) will be skipped. Continue?')) {
+                return;
+            }
+
+            _reassignBulkItems = items;
+            $('#reassign_intro').text('Provide feedback explaining why these assessments are being reassigned. This will be recorded against each assignment and applied to all selected students below.');
+            $('#reassign_bulk_count').text(items.length);
+            var $list = $('#reassign_bulk_list').empty();
+            names.forEach(function(n){
+                $list.append('<li class="list-group-item py-1 px-2">' + $('<div>').text(n).html() + '</li>');
+            });
+            $('#reassign_bulk_list_wrap').show();
+            $('#reassign_feedback').val('').removeClass('is-invalid');
+            $('#reassign_feedback_err').hide();
+            $('#reassign_status').html('');
+            $('#reassign_confirm_btn').prop('disabled', false).html('<i class="ti ti-refresh me-1"></i>Reassign');
+            new bootstrap.Modal(document.getElementById('reassignModal')).show();
+        });
+
+        $('#bulkPassBtn').on('click', function(){
+            var items = [];
+            var skipped = 0;
+            $('.result-select:checked').each(function(){
+                var $cb = $(this);
+                if ($cb.data('can-pass') != 1) { skipped++; return; }
+                items.push({
+                    submission_id: parseInt($cb.val(), 10),
+                    assessment_id: parseInt($cb.data('assessment-id'), 10),
+                    student_enrol_id: parseInt($cb.data('student-enrol-id'), 10)
+                });
+            });
+            if (!items.length) {
+                alert('None of the selected students are eligible to be marked as passed.\n\nThis action only applies to submissions that already meet the passing marks (the same rule the individual "Pass & Process to Enrolment" button uses). For submissions that have not passed, use Reassign or Manual Pass instead.');
+                return;
+            }
+            var msg = 'Mark ' + items.length + ' student(s) as Passed and proceed them to enrolment?';
+            if (skipped > 0) {
+                msg = items.length + ' student(s) are eligible. ' + skipped + ' selected student(s) will be skipped.\n\n' + msg;
+            }
+            if (!confirm(msg)) return;
+
+            var $btn = $(this);
+            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Processing…');
+
+            $.ajax({
+                url: 'includes/datacontrol.php',
+                method: 'POST',
+                data: {
+                    action: 'assessment_bulk_pass',
+                    items: JSON.stringify(items)
+                },
+                dataType: 'json',
+                success: function(res) {
+                    $btn.prop('disabled', false).html('<i class="ti ti-check me-1"></i>Passed & Proceed to Enrolment');
+                    if (res.status === 'success') {
+                        alert(res.message || 'Done.');
+                        location.reload();
+                    } else {
+                        alert(res.message || 'Action failed.');
+                    }
+                },
+                error: function() {
+                    $btn.prop('disabled', false).html('<i class="ti ti-check me-1"></i>Passed & Proceed to Enrolment');
+                    alert('Server error. Please try again.');
                 }
             });
         });

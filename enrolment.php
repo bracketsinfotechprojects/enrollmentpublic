@@ -168,7 +168,7 @@ if(@$_SESSION['user_type']!=''){
                                                                 $selected='';
                                                             }
 
-                                                            $fetchOpts.="<option value=".$coursesRes['course_id']." ".$selected.">".$coursesRes['course_sname']."-".$coursesRes['course_name']."</option>";
+                                                            $fetchOpts.="<option value=".$coursesRes['course_id']." ".$selected.">".$coursesRes['course_name'] . '-' . $coursesRes['course_sname']."</option>";
                                                         $counts++;
                                                         }
                                                         $fetchOpts.='</select>';

@@ -20,7 +20,7 @@ if ($inst_id <= 0) {
 
 // Fetch pdf_path and basic access info from DB
 $res = mysqli_query($connection,
-    "SELECT eis.pdf_path, eis.invoice_id, ei.student_user_id, ei.invoice_number
+    "SELECT eis.pdf_path, eis.invoice_id, eis.invoice_unique_id, ei.student_user_id, ei.invoice_number
      FROM enrolment_invoice_installments eis
      LEFT JOIN enrolment_invoices ei ON ei.id = eis.invoice_id
      WHERE eis.id = $inst_id LIMIT 1"
@@ -40,8 +40,8 @@ if ($is_student) {
 }
 
 $pdf_rel  = $row['pdf_path'] ?? '';
-$inv_num  = preg_replace('/[^A-Za-z0-9\-]/', '', $row['invoice_number'] ?? $inst_id);
-$filename = 'NCA-Invoice-' . $inv_num . '.pdf';
+$rcpt_num = preg_replace('/[^A-Za-z0-9\-]/', '', ($row['invoice_unique_id'] ?? '') ?: (string) $inst_id);
+$filename = $rcpt_num . '.pdf';
 
 // ── Try stored file first ─────────────────────────────────────────────────────
 if ($pdf_rel !== '') {

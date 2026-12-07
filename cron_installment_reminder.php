@@ -112,7 +112,7 @@ while ($row = mysqli_fetch_assoc($res)) {
     $currency    = strtoupper(preg_replace('/[^a-zA-Z]/', '', $row['currency'] ?: 'AUD'));
     $due_date    = date('d M Y', strtotime($row['due_date']));
     $course      = ($row['course_sname'] && $row['course_name'])
-                   ? $row['course_sname'] . ' – ' . $row['course_name'] : 'your enrolled course';
+                   ? $row['course_name'] . '-' . $row['course_sname'] : 'your enrolled course';
 
     if (!filter_var($email_to, FILTER_VALIDATE_EMAIL)) {
         cron_log("  SKIP inst#$inst_id — invalid email: $email_to");

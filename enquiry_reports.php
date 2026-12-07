@@ -94,7 +94,7 @@ $staff_q = mysqli_query($connection, "SELECT user_id, user_name FROM users WHERE
                                 <label class="form-label small">Course</label>
                                 <select id="filter_course" class="form-select form-select-sm">
                                     <option value="0">All</option>
-                                    <?php while($c = mysqli_fetch_assoc($courses_q)){ echo '<option value="'.(int)$c['course_id'].'">'.htmlspecialchars($c['course_sname'].' - '.$c['course_name']).'</option>'; } ?>
+                                    <?php while($c = mysqli_fetch_assoc($courses_q)){ echo '<option value="'.(int)$c['course_id'].'">'.htmlspecialchars($c['course_name'] . '-' . $c['course_sname']).'</option>'; } ?>
                                 </select>
                             </div>
                             <div class="col-md-2">

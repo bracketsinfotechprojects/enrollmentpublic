@@ -210,7 +210,7 @@
                                                                     }                                                            
 
                                                                     echo '<div class="form-check"><input type="checkbox" class="courses_check form-check-input" id="course_check_'.$counts.'" '.$checked.' value="'.$counts.'">';
-                                                                    echo '<label for="course_check_'.$counts.'">'.$coursesRes["course_sname"].'-'.$coursesRes["course_name"].'</label></div>';
+                                                                    echo '<label for="course_check_'.$counts.'">'.$coursesRes["course_name"] . '-' . $coursesRes["course_sname"].'</label></div>';
                                                                     $counts++;
                                                                 }
 

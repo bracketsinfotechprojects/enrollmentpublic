@@ -25,6 +25,24 @@
                                             <div class="row">
                                                 <div class="col-md-6">
                                                     <div class="mb-3">
+                                                        <label class="form-label" for="member_name">Name<span class="asterisk">*</span></label>
+                                                        <input type="text" class="form-control" id="member_name" placeholder="Name" value="<?php echo $queryRes['st_enquiry_for']==1 ? $queryRes['st_name'] : $queryRes['st_member_name']; ?>">
+                                                        <div class="error-feedback">
+                                                            Please enter the Name
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
+                                                        <label class="form-label" for="surname">Surname<span class="asterisk">*</span></label>
+                                                        <input type="text" class="form-control" id="surname" placeholder="Surname" value="<?php echo  $queryRes['st_surname']; ?>" >
+                                                        <div class="error-feedback">
+                                                            Please enter the Surname
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div class="mb-3">
                                                         <label class="form-label" for="email_address">Email<span class="asterisk">*</span></label>
                                                         <input type="text" class="form-control" id="email_address" placeholder="Email Address" value="<?php echo $queryRes['st_email']; ?>" >
                                                         <div class="error-feedback">
@@ -41,15 +59,7 @@
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div class="col-md-6">
-                                                    <div class="mb-3">
-                                                        <label class="form-label" for="surname">Surname<span class="asterisk">*</span></label>
-                                                        <input type="text" class="form-control" id="surname" placeholder="Surname" value="<?php echo  $queryRes['st_surname']; ?>" >
-                                                        <div class="error-feedback">
-                                                            Please enter the Surname
-                                                        </div>
-                                                    </div>
-                                                </div>
+                                                
                                                 <div class="col-md-6">
                                                     <div class="mb-3">
                                                         <label class="form-label" for="dob">Date of Birth</label>
@@ -76,15 +86,7 @@
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div class="col-md-6">
-                                                    <div class="mb-3">
-                                                        <label class="form-label" for="member_name">Name<span class="asterisk">*</span></label>
-                                                        <input type="text" class="form-control" id="member_name" placeholder="Name" value="<?php echo $queryRes['st_enquiry_for']==1 ? $queryRes['st_name'] : $queryRes['st_member_name']; ?>">
-                                                        <div class="error-feedback">
-                                                            Please enter the Name
-                                                        </div>
-                                                    </div>
-                                                </div>
+                                                
                                                 <div class="col-md-6" id="student_name_wrap" style="display:<?php echo $queryRes['st_enquiry_for']==2 ? 'block' : 'none' ?>">
                                                     <div class="mb-3">
                                                         <label class="form-label" for="student_name">Student name / Family member name<span class="asterisk">*</span></label>
@@ -402,9 +404,9 @@
                                                                 <div class="col-md-6">
                                                                         <div class="mb-3">
                                                                             <label class="form-label" for="contact_num">Mobile<span class="asterisk">*</span></label>
-                                                                            <input type="text" class="form-control number-field" maxlength="10" id="contact_num" placeholder="Contact Number" value="<?php echo $queryRes['st_phno']; ?>" >
+                                                                            <input type="tel" class="form-control number-field" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" id="contact_num" placeholder="Contact Number" value="<?php echo $queryRes['st_phno']; ?>" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,10);" >
                                                                             <div class="error-feedback">
-                                                                                Please enter the Contact Number
+                                                                                Please enter a valid 10-digit Mobile Number
                                                                             </div>
                                                                             <div class="phone_error">
                                                                                 Entered Number Already exist with Enquiry ID: <span id="phone_err_id"></span>
@@ -640,8 +642,8 @@
                                                                                         $checked='';
                                                                                     }                                                            
 
-                                                                                    echo '<div class="form-check"><input type="checkbox" class="courses_check form-check-input" id="course_check_'.$counts.'" '.$checked.' value="'.$counts.'">';
-                                                                                    echo '<label for="course_check_'.$counts.'">'.$coursesRes["course_sname"].'-'.$coursesRes["course_name"].'</label></div>';
+                                                                                    echo '<div class="form-check"><input type="radio" name="course_interested" class="courses_check form-check-input" id="course_check_'.$counts.'" '.$checked.' value="'.$counts.'">';
+                                                                                    echo '<label for="course_check_'.$counts.'">'.$coursesRes["course_name"] . '-' . $coursesRes["course_sname"].'</label></div>';
                                                                                     $counts++;
                                                                                 }
 

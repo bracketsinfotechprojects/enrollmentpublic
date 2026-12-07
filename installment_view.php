@@ -47,7 +47,7 @@ $is_overdue   = !$is_paid && !empty($inst['due_date']) && $inst['due_date'] < $t
 $overdue_days = $is_overdue ? max(0, (int)((strtotime($today) - strtotime($inst['due_date'])) / 86400)) : 0;
 
 $course_label = ($inst['course_sname'] && $inst['course_name'])
-    ? $inst['course_sname'] . ' – ' . $inst['course_name'] : '—';
+    ? $inst['course_name'] . '-' . $inst['course_sname'] : '—';
 
 $back_url = $is_admin
     ? 'invoice_view.php?id=' . intval($inst['invoice_id'])
@@ -141,6 +141,12 @@ unset($_SESSION['stripe_flash']);
                             </div>
                             <div class="card-body">
                                 <div class="row g-3">
+                                    <?php if ($is_paid): ?>
+                                    <div class="col-sm-6">
+                                        <div class="detail-label">Receipt Number</div>
+                                        <div class="detail-value"><?php echo htmlspecialchars($inst['invoice_unique_id'] ?: '—'); ?></div>
+                                    </div>
+                                    <?php endif; ?>
                                     <div class="col-sm-6">
                                         <div class="detail-label">Student Name</div>
                                         <div class="detail-value"><?php echo htmlspecialchars($inst['student_name'] ?: '—'); ?></div>
@@ -246,6 +252,7 @@ unset($_SESSION['stripe_flash']);
 
                     <!-- Right: amount + pay -->
                     <div class="col-lg-5">
+                        <?php if (!$is_admin): ?>
                         <div class="card">
                             <div class="card-header bg-light">
                                 <h6 class="mb-0 fw-semibold"><i class="ti ti-receipt me-2"></i>Payment Summary</h6>
@@ -289,7 +296,7 @@ unset($_SESSION['stripe_flash']);
                                     <input type="hidden" name="installment_id" value="<?php echo $inst_id; ?>">
 
                                     <button type="submit" class="stripe-btn" id="pay-btn">
-                                        
+
                                         Pay $<?php echo number_format($inst_total, 2); ?>
                                     </button>
                                 </form>
@@ -308,6 +315,7 @@ unset($_SESSION['stripe_flash']);
 
                             </div>
                         </div>
+                        <?php endif; ?>
 
 
 

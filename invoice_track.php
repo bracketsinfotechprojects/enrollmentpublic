@@ -94,7 +94,7 @@ while ($inv = mysqli_fetch_assoc($overdue_ids_res)) {
     $course_label = '—';
     foreach ($insts as $inst) {
         if (!empty($inst['course_name'])) {
-            $course_label = $inst['course_sname'] . ' ' . $inst['course_name'];
+            $course_label = $inst['course_name'] . '-' . $inst['course_sname'];
             break;
         }
     }

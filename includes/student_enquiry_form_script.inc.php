@@ -205,7 +205,7 @@
                 // var courses=$('#courses').val()==0 ? '' : $('#courses').val();
                 var courses=[];
 
-                $('.courses_check:checkbox:checked').each(function() {
+                $('.courses_check:checked').each(function() {
                     courses.push(this.value);
                 });
 
@@ -252,7 +252,7 @@
                 // checkPhone=0;            
                 // var error_ph=await getData(contactName).split('||')[0];
                 var enquiryIdRec=await getData(contactName);                
-                if(enquiryIdRec.split('||')[0]==1 || ( contactName=='' || contactName.length!=10 ) ){
+                if(enquiryIdRec.split('||')[0]==1 || !/^[0-9]{10}$/.test(contactName) ){
                     var phoneChecks=1;
                 }else{
                     var phoneChecks=0;
@@ -303,7 +303,7 @@
                         $('#student_name').closest('div').find('.error-feedback').hide();
                     }
 
-                    if(contactName=='' || contactName.length!=10 ){
+                    if(!/^[0-9]{10}$/.test(contactName) ){
                         $('#contact_num').addClass('invalid-div');
                         $('#contact_num').removeClass('valid-div');
                         $('#contact_num').closest('div').find('.error-feedback').show();
